@@ -1,0 +1,238 @@
+// 游戏规则（不碰界面，方便单独测试）
+(function (g) {
+  const D = g.GD || require('./data.js');
+  const W = 7, H = 8, N = W * H;
+  const REGEN = 15000;            // 每 15 秒回 1 点体力
+  const TEA_CD = 5 * 60000;       // 免费奶茶间隔
+  const rnd = n => Math.floor(Math.random() * n);
+  const pick = a => a[rnd(a.length)];
+  const maxL = c => D.CHAINS[c].items.length;
+  const bag = c => c === 'd' || c === 'p' || c === 't';
+  const code = it => it.c + it.l;
+  const value = l => Math.round(2.4 * Math.pow(1.93, l - 1));
+  const sellPrice = it => bag(it.c) ? Math.max(1, Math.round(value(it.l) * 0.3)) : 1;
+  const xpNeed = lv => Math.round(28 * Math.pow(lv, 1.45));
+
+  let uid = 1;
+  const item = (c, l) => ({ k: 'i', c, l, id: uid++ });
+
+  function fresh(now) {
+    const b = Array(N).fill(null);
+    const loot = [['d', 1], ['d', 2], ['d', 1], ['w', 1], ['d', 2], ['c', 1], ['d', 3], ['d', 1], ['c', 1], ['d', 2], ['w', 1], ['c', 2], ['d', 3], ['d', 2]];
+    for (let i = 28; i < N; i++) {
+      const row = Math.floor(i / W), [c, l] = loot[(i * 5) % loot.length];
+      b[i] = { k: 'x', hp: row < 6 ? 1 : row === 6 ? 2 : 3, c, l, id: uid++ };
+    }
+    b[10] = { k: 'g', c: 'd', id: uid++ };
+    b[16] = item('d', 1); b[18] = item('d', 1);
+    const s = { v: 1, name: '', b, en: 100, enT: now, coin: 0, xp: 0, lv: 1, gl: { d: 1 }, ul: { d: 1 }, task: 0,
+      orders: [], seen: { d1: 1 }, store: [], slots: 4, inbox: [], tut: 0, teaT: 0, last: now, mute: false, n: { merge: 0, order: 0 } };
+    s.orders = [{ g: 'student', need: ['d2'], coin: 12, xp: 8 }, { g: 'office', need: ['d3'], coin: 18, xp: 10 }, { g: 'granny', need: ['d2', 'd3'], coin: 26, xp: 14 }];
+    return s;
+  }
+
+  const enMax = s => 100 + D.FLOORS.reduce((a, f, i) => a + (f.cap && s.task >= (i + 1) * 4 ? f.cap : 0), 0);
+  function regen(s, now) {
+    const m = enMax(s);
+    if (now < s.enT) s.enT = now;
+    if (s.en >= m) { s.enT = now; return; }
+    const n = Math.floor((now - s.enT) / REGEN);
+    if (n > 0) { s.en = Math.min(m, s.en + n); s.enT = s.en >= m ? now : s.enT + n * REGEN; }
+  }
+
+  // 离线收入：每装修完一层，每分钟 0.5 金币，最多攒 8 小时
+  function offline(s, now) {
+    const min = Math.min(480, Math.max(0, (now - s.last) / 60000));
+    const got = min < 5 ? 0 : Math.floor(min * 0.5 * Math.floor(s.task / 4));
+    s.last = now; s.coin += got;
+    return got;
+  }
+
+  function nearEmpty(s, from) {
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < N; i++) if (!s.b[i]) {
+      const d = Math.hypot(i % W - from % W, Math.floor(i / W) - Math.floor(from / W)) + Math.random() * 0.1;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function see(s, it) { const k = code(it); if (s.seen[k]) return false; s.seen[k] = 1; return true; }
+
+  function produce(s, i) {
+    const gen = s.b[i];
+    if (!gen || gen.k !== 'g') return { err: 'none' };
+    if (s.en < 1) return { err: 'energy' };
+    const to = nearEmpty(s, i);
+    if (to < 0) return { err: 'full' };
+    const t = D.DROPS[s.gl[gen.c] - 1];
+    let r = Math.random(), l = 0;
+    while (l < t.length - 1 && (r -= t[l]) > 0) l++;
+    while (!t[l]) l++;
+    s.en--; const it = s.b[to] = item(gen.c, l + 1);
+    return { to, it, fresh: see(s, it) };
+  }
+
+  const canMerge = (a, b) => !!a && !!b && a !== b && a.k === 'i' && b.k === 'i' && a.c === b.c && a.l === b.l && a.l < maxL(a.c);
+
+  function move(s, a, b) {
+    const x = s.b[a], y = s.b[b];
+    if (a === b || !x || x.k === 'x') return { type: 'none' };
+    if (!y) { s.b[b] = x; s.b[a] = null; return { type: 'move' }; }
+    if (y.k === 'x') return { type: 'none' };
+    if (!canMerge(x, y)) { s.b[a] = y; s.b[b] = x; return { type: 'swap' }; }
+    const it = item(x.c, x.l + 1);
+    s.b[a] = null; s.b[b] = it; s.n.merge++;
+    const out = { type: 'merge', it, opened: [], hit: [], bonus: null, fresh: see(s, it) };
+    const col = b % W;
+    for (const n of [b - W, b + W, col > 0 ? b - 1 : -1, col < W - 1 ? b + 1 : -1]) {
+      const c = s.b[n];
+      if (c && c.k === 'x') {
+        if (--c.hp <= 0) { const ni = s.b[n] = item(c.c, c.l); see(s, ni); out.opened.push(n); } else out.hit.push(n);
+      }
+    }
+    if (bag(it.c) && it.l >= 4 && Math.random() < 0.16) {
+      const e = nearEmpty(s, b);
+      if (e >= 0) { const bi = s.b[e] = item(Math.random() < 0.5 ? 'w' : 'c', 1); see(s, bi); out.bonus = e; }
+    }
+    return out;
+  }
+
+  function use(s, i) {
+    const it = s.b[i]; if (!it || it.k !== 'i') return null;
+    const ch = D.CHAINS[it.c]; if (!ch.use) return null;
+    const v = ch.val[it.l - 1]; s.b[i] = null;
+    if (ch.use === 'energy') s.en += v; else s.coin += v;
+    return { kind: ch.use, v };
+  }
+  function sell(s, i) {
+    const it = s.b[i]; if (!it || it.k !== 'i') return null;
+    const v = sellPrice(it); s.b[i] = null; s.coin += v;
+    return { it, i, v };
+  }
+  function unsell(s, r) {
+    if (s.coin < r.v) return false;
+    const to = s.b[r.i] ? nearEmpty(s, r.i) : r.i; if (to < 0) return false;
+    s.b[to] = r.it; s.coin -= r.v; return true;
+  }
+
+  // ---- 仓库 ----
+  const slotCost = s => 60 * Math.pow(2, s.slots - 4);
+  function stash(s, i) {
+    const it = s.b[i]; if (!it || it.k !== 'i' || s.store.length >= s.slots) return false;
+    s.store.push(it); s.b[i] = null; return true;
+  }
+  function unstash(s, j) {
+    const e = nearEmpty(s, 24); if (e < 0 || !s.store[j]) return -1;
+    s.b[e] = s.store.splice(j, 1)[0]; return e;
+  }
+  function buySlot(s) { const c = slotCost(s); if (s.slots >= 12 || s.coin < c) return false; s.coin -= c; s.slots++; return true; }
+
+  // ---- 订单 ----
+  function have(s, need) {
+    const used = [];
+    const ok = need.map(k => { const i = s.b.findIndex((x, j) => x && x.k === 'i' && code(x) === k && !used.includes(j)); if (i >= 0) used.push(i); return i; });
+    return ok;
+  }
+  function cap(s, c) { return Math.min(maxL(c), 3 + Math.floor((s.lv - s.ul[c]) * (c === 'd' ? 0.42 : 0.55))); }
+  function makeOrder(s) {
+    const chains = Object.keys(s.gl);
+    const busy = s.orders.map(o => o.g), asked = s.orders.flatMap(o => o.need);
+    const guest = pick(D.GUESTS.filter(x => !busy.includes(x.id)));
+    // 三位顾客里最多一位要高级货
+    const hard = !s.orders.some(o => o.hard) && Math.random() < 0.6;
+    const one = top => {
+      for (let t = 0; t < 20; t++) {
+        const c = pick(chains), m = cap(s, c);
+        const l = top ? m : Math.max(2, m - 1 - rnd(3));
+        if (!asked.includes(c + l) || t > 14) { asked.push(c + l); return { c, l }; }
+      }
+    };
+    const its = [one(hard)];
+    if (s.lv > 1 && Math.random() < 0.5) its.push(one(false));
+    const vip = s.lv > 2 && Math.random() < 0.12;
+    const base = its.reduce((a, x) => a + value(x.l), 0) * (1 + 0.1 * (its.length - 1));
+    const coin = Math.round((base + 4) * (vip ? 1.6 : 1) * (0.95 + Math.random() * 0.15));
+    return { g: guest.id, need: its.map(x => x.c + x.l), coin, xp: Math.max(4, Math.round(base * 0.45 + 3)), hard, vip };
+  }
+  function deliver(s, i) {
+    const o = s.orders[i], at = have(s, o.need);
+    if (at.some(x => x < 0)) return null;
+    const items = at.map(j => { const it = s.b[j]; s.b[j] = null; return { j, it }; });
+    s.coin += o.coin; s.xp += o.xp; s.n.order++;
+    let tea = null;
+    if (o.vip) { const e = nearEmpty(s, 3); if (e >= 0) { s.b[e] = item('w', 1); see(s, s.b[e]); tea = e; } }
+    const ups = [];
+    while (s.xp >= xpNeed(s.lv)) { s.xp -= xpNeed(s.lv); s.lv++; const c = 10 + s.lv * 5; s.coin += c; s.en += 30; ups.push({ lv: s.lv, coin: c }); }
+    s.orders.splice(i, 1);
+    const n = makeOrder(s); s.orders.splice(i, 0, n);
+    return { o, items, ups, tea };
+  }
+
+  // ---- 工作台和装修 ----
+  function upgrade(s, c) {
+    const l = s.gl[c], p = D.GEN_COST[l - 1];
+    if (!p || s.coin < p) return false;
+    s.coin -= p; s.gl[c]++; return true;
+  }
+  const taskInfo = s => {
+    const f = Math.floor(s.task / 4), k = s.task % 4, F = D.FLOORS[f];
+    return F ? { f, k, F, name: F.tasks[k][0], cost: F.tasks[k][1] } : null;
+  };
+  function renovate(s) {
+    const t = taskInfo(s); if (!t || s.coin < t.cost) return null;
+    s.coin -= t.cost; s.task++;
+    const done = s.task % 4 === 0 ? t.F : null;
+    if (done && done.gen) { s.gl[done.gen] = 1; s.ul[done.gen] = s.lv; s.inbox.push({ k: 'g', c: done.gen, id: uid++ }); }
+    if (done && done.cap) s.en = Math.max(s.en, enMax(s));
+    return { t, done };
+  }
+  function drainInbox(s) {
+    const got = [];
+    while (s.inbox.length) { const e = nearEmpty(s, 17); if (e < 0) break; s.b[e] = s.inbox.shift(); got.push(e); }
+    return got;
+  }
+  const teaReady = (s, now) => now - s.teaT >= TEA_CD || now < s.teaT;
+  function freeTea(s, now) { if (!teaReady(s, now)) return false; s.teaT = now; s.en += 40; return true; }
+
+  function hint(s) {
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) if (canMerge(s.b[i], s.b[j])) return [i, j];
+    return null;
+  }
+
+  // ---- 存档 ----
+  const num = (x, d) => (typeof x === 'number' && isFinite(x) && x >= 0 ? x : d);
+  function revive(raw, now) {
+    const o = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!o || o.v !== 1 || !Array.isArray(o.b) || o.b.length !== N) throw new Error('bad save');
+    const s = fresh(now);
+    const okC = (c, l) => D.CHAINS[c] && l >= 1 && l <= maxL(c) && l % 1 === 0;
+    const clean = x => {
+      if (!x) return null;
+      if (x.k === 'g' && bag(x.c)) return { k: 'g', c: x.c, id: uid++ };
+      if (!okC(x.c, x.l)) return null;
+      if (x.k === 'x') return { k: 'x', hp: Math.min(3, Math.max(1, x.hp | 0)), c: x.c, l: x.l, id: uid++ };
+      return { k: 'i', c: x.c, l: x.l, id: uid++ };
+    };
+    s.b = o.b.map(clean);
+    s.store = (o.store || []).map(clean).filter(x => x && x.k === 'i');
+    s.inbox = (o.inbox || []).map(clean).filter(x => x && x.k === 'g');
+    s.name = String(o.name || '').slice(0, 8);
+    for (const k of ['en', 'enT', 'coin', 'xp', 'lv', 'slots', 'tut', 'teaT', 'last']) s[k] = num(o[k], s[k]);
+    s.slots = Math.min(12, Math.max(4, s.slots));
+    s.task = Math.min(D.FLOORS.length * 4, Math.floor(num(o.task, 0)));
+    s.mute = !!o.mute;
+    s.n = { merge: num(o.n && o.n.merge, 0), order: num(o.n && o.n.order, 0) };
+    for (const c of ['d', 'p', 't']) if (o.gl && o.gl[c]) { s.gl[c] = Math.min(6, Math.max(1, o.gl[c] | 0)); s.ul[c] = num(o.ul && o.ul[c], s.lv); }
+    s.seen = {};
+    for (const k in o.seen || {}) if (okC(k[0], +k.slice(1))) s.seen[k] = o.seen[k] === 2 ? 2 : 1;
+    const gids = D.GUESTS.map(x => x.id);
+    s.orders = (o.orders || []).filter(q => q && gids.includes(q.g) && Array.isArray(q.need) && q.need.length && q.need.every(k => okC(String(k)[0], +String(k).slice(1))))
+      .slice(0, 3).map(q => ({ g: q.g, need: q.need.slice(0, 2).map(String), coin: num(q.coin, 10), xp: num(q.xp, 5), hard: !!q.hard, vip: !!q.vip }));
+    while (s.orders.length < 3) s.orders.push(makeOrder(s));
+    return s;
+  }
+
+  g.GC = { W, H, N, REGEN, TEA_CD, fresh, revive, enMax, regen, offline, produce, canMerge, move, use, sell, unsell, sellPrice, stash, unstash, slotCost, buySlot,
+    have, deliver, makeOrder, upgrade, taskInfo, renovate, drainInbox, teaReady, freeTea, hint, xpNeed, maxL, bag, code, value };
+  if (typeof module !== 'undefined') module.exports = g.GC;
+})(typeof window !== 'undefined' ? window : globalThis);

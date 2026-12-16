@@ -1,0 +1,373 @@
+{
+  const D = GD, C = GC, A = GA, $ = s => document.querySelector(s), KEY = 'fat-goose-mall-v1';
+  const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+  const now = () => Date.now(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const meta = k => { const ch = D.CHAINS[k[0]], l = +k.slice(1); return { ch, l, name: ch.items[l - 1][0], desc: ch.items[l - 1][1] }; };
+
+  // ---------- 读档 ----------
+  let S, isNew = false, away = 0;
+  const load = () => { try { const r = localStorage.getItem(KEY); return r && C.revive(r, now()); } catch (e) { return null; } };
+  S = load(); if (!S) { S = C.fresh(now()); isNew = true; }
+  let opened = !isNew; // 点了「开门营业」才开始存档，否则中途退出会跳过开场
+  const save = () => { if (!opened) return; S.last = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+
+  // ---------- 声音 ----------
+  let ac;
+  const tone = (f, t = .12, type = 'sine', v = .14, d = 0, to) => {
+    if (S.mute || !ac) return;
+    const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + d;
+    o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + t);
+    g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.0008, s + t);
+    o.connect(g).connect(ac.destination); o.start(s); o.stop(s + t + .02);
+  };
+  const sfx = {
+    tap: () => tone(430, .09, 'triangle', .16, 0, 720),
+    merge: l => { const b = 392 * Math.pow(2, l / 12); tone(b, .14, 'triangle', .18); tone(b * 1.5, .2, 'triangle', .14, .07); },
+    coin: () => { tone(988, .08, 'square', .045); tone(1319, .22, 'square', .045, .08); },
+    box: () => { tone(170, .12, 'sawtooth', .06, 0, 80); tone(660, .12, 'triangle', .1, .08); },
+    no: () => tone(210, .16, 'triangle', .13, 0, 150),
+    honk: () => { tone(330, .13, 'sawtooth', .07, 0, 250); tone(300, .18, 'sawtooth', .07, .16, 220); },
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .26, 'triangle', .15, i * .1)),
+  };
+  addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { } }, true);
+
+  // ---------- 尺寸 ----------
+  let c = 52;
+  const board = $('#board'), lay = $('#lay'), selBox = $('#sel');
+  function fit() {
+    const w = $('#wrap'); if (!w.clientWidth) return;
+    c = Math.max(34, Math.floor(Math.min((w.clientWidth - 26) / 7, (w.clientHeight - 22) / 8)));
+    document.documentElement.style.setProperty('--c', c + 'px'); sync(true);
+  }
+  const xy = i => [(i % C.W) * c, Math.floor(i / C.W) * c];
+  const tf = i => { const [x, y] = xy(i); return `translate3d(${x}px,${y}px,0)`; };
+
+  // ---------- 棋盘 ----------
+  const els = new Map();
+  let sel = -1, drag = null, lastAct = now();
+  const srcOf = it => A.item(it.k === 'g' ? 'g' + it.c : it.k === 'x' ? 'x' + it.hp : it.c + it.l);
+  function sync(snap) {
+    const live = new Set(), want = new Set(S.orders.flatMap(o => o.need)), mark = new Set();
+    S.orders.forEach(o => C.have(S, o.need).forEach(i => i >= 0 && mark.add(i)));
+    S.b.forEach((it, i) => {
+      if (!it) return; live.add(it.id);
+      let e = els.get(it.id);
+      if (!e) { e = el('<div class="it"><img alt=""></div>'); if (it.k === 'g') e.append(el('<i></i>')); e.style.transform = tf(i); lay.append(e); els.set(it.id, e); }
+      const img = e.firstChild, src = srcOf(it); if (e.k !== src) { img.src = src; e.k = src; }
+      if (!(drag && drag.on && drag.id === it.id)) { if (snap) e.style.transition = 'none'; e.style.transform = tf(i); if (snap) { e.offsetWidth; e.style.transition = ''; } }
+      e.classList.toggle('x', it.k === 'x'); e.classList.toggle('gen', it.k === 'g'); e.classList.toggle('want', mark.has(i));
+      if (it.k === 'g') { const cost = D.GEN_COST[S.gl[it.c] - 1]; e.lastChild.textContent = S.gl[it.c]; e.classList.toggle('up', !!cost && S.coin >= cost); }
+    });
+    for (const [id, e] of els) if (!live.has(id)) { e.remove(); els.delete(id); }
+    if (sel >= 0 && !S.b[sel]) sel = -1;
+    selBox.style.display = sel >= 0 ? 'block' : 'none'; if (sel >= 0) selBox.style.transform = tf(sel);
+  }
+  const anim = (i, cls) => { const it = S.b[i], e = it && els.get(it.id); if (!e) return; e.classList.remove(cls); e.offsetWidth; e.classList.add(cls); setTimeout(() => e.classList.remove(cls), 1300); };
+  function flyIn(i, from) {
+    const it = S.b[i], e = it && els.get(it.id); if (!e || calm) return;
+    const [a, b] = xy(from), [x, y] = xy(i);
+    e.style.zIndex = 8;
+    e.animate([{ transform: `translate3d(${a}px,${b}px,0) scale(.4)` }, { transform: `translate3d(${(a + x) / 2}px,${(b + y) / 2 - c * .8}px,0) scale(1.15)`, offset: .55 }, { transform: tf(i) }], { duration: 300, easing: 'ease-out' }).onfinish = () => { e.style.zIndex = ''; };
+  }
+  // 从一个元素飞向另一个元素
+  function fly(src, from, to, n = 1, size = 30) {
+    if (calm) return; const R0 = $('#app').getBoundingClientRect(), a = from.getBoundingClientRect ? from.getBoundingClientRect() : from, b = to.getBoundingClientRect();
+    for (let k = 0; k < n; k++) {
+      const e = el(`<img class="fly" width="${size}" height="${size}" alt="">`); e.src = src; $('#app').append(e);
+      const x = a.left + a.width / 2 - R0.left - size / 2, y = a.top + a.height / 2 - R0.top - size / 2, x2 = b.left + Math.min(b.width, 32) / 2 - R0.left - size / 2, y2 = b.top + b.height / 2 - R0.top - size / 2;
+      const jx = (Math.random() - .5) * 70, jy = (Math.random() - .5) * 46, j = n > 1;
+      e.animate([{ transform: `translate(${x}px,${y}px)` }, ...(j ? [{ transform: `translate(${x + jx}px,${y + jy}px)`, offset: .35 }] : []), { transform: `translate(${x2}px,${y2}px) scale(.7)` }], { duration: 480 + k * 55, easing: 'ease-in-out' }).onfinish = () => e.remove();
+    }
+  }
+  const COIN = A.item('c1');
+
+  // ---------- 顶栏 ----------
+  const enT = $('#en span'), coT = $('#coin span');
+  $('#en').prepend(el(A.icon('bolt'))); $('#coin').prepend(el(A.icon('coin'))); $('#menu').innerHTML = A.icon('gear');
+  $('#tea img').src = A.item('w2');
+  $('#toMall').insertAdjacentHTML('beforeend', A.icon('mall') + '去商场'); $('#store').innerHTML = A.icon('box') + '<span>仓库</span>';
+  let shown = -1, roll;
+  function top() {
+    enT.innerHTML = `${S.en}<small>/${C.enMax(S)}</small>`;
+    if (shown !== S.coin) {
+      cancelAnimationFrame(roll); const a = shown < 0 ? S.coin : shown, b = S.coin, t0 = performance.now();
+      const step = t => { const p = Math.min(1, (t - t0) / 420); shown = Math.round(a + (b - a) * p); coT.textContent = shown; if (p < 1) roll = requestAnimationFrame(step); };
+      if (document.hidden || a === b) { shown = b; coT.textContent = b; } else roll = requestAnimationFrame(step);
+    }
+    $('#lv b').textContent = S.lv; $('#lv').style.setProperty('--x', Math.round(100 * S.xp / C.xpNeed(S.lv)) + '%');
+    const left = C.TEA_CD - (now() - S.teaT), rdy = C.teaReady(S, now()); $('#tea').classList.toggle('wait', !rdy);
+    const s = Math.ceil(left / 1000); $('#tea span').textContent = rdy ? '领' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const t = C.taskInfo(S); $('#toMall').classList.toggle('hot', !!t && S.coin >= t.cost);
+    $('#store span').textContent = `仓库 ${S.store.length}/${S.slots}`;
+  }
+
+  // ---------- 订单 ----------
+  const odEls = [];
+  function orders(entering = -1) {
+    S.orders.forEach((o, i) => {
+      const ok = C.have(S, o.need), all = ok.every(x => x >= 0), sig = o.g + o.need + o.coin;
+      let e = odEls[i];
+      if (!e || e.sig !== sig) {
+        const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${o.coin}</span></span><div class="desk">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}</div><button class="go">交货</button></div>`);
+        n.sig = sig; if (e) e.replaceWith(n); else $('#orders').append(n); odEls[i] = e = n;
+        n.querySelector('.g').onclick = () => { const G = D.GUESTS.find(x => x.id === o.g); sfx.honk(); say(n, G.name, G.lines[Math.floor(Math.random() * G.lines.length)]); };
+        n.querySelector('.go').onclick = () => give(i);
+        n.querySelectorAll('.nd').forEach(b => b.onclick = () => howto(b.dataset.k));
+      }
+      const gi = e.querySelector('.g img'), src = A.gooseUri(o.g, all ? 'happy' : ''); if (gi.k !== src) { gi.src = src; gi.k = src; }
+      e.classList.toggle('ok', all);
+      e.querySelectorAll('.nd').forEach((b, q) => { const t = b.querySelector('.ic'); if (ok[q] >= 0 && !t) b.append(el(A.icon('check'))); else if (ok[q] < 0 && t) t.remove(); });
+    });
+  }
+  let sayT;
+  function say(at, who, text) {
+    document.querySelectorAll('.say').forEach(x => x.remove());
+    const b = el('<div class="say"><b></b><span></span></div>'); b.firstChild.textContent = who; b.lastChild.textContent = text; $('#app').append(b);
+    const R0 = $('#app').getBoundingClientRect(), r = at.getBoundingClientRect();
+    b.style.left = Math.max(8, Math.min(R0.width - b.offsetWidth - 8, r.left - R0.left + r.width / 2 - b.offsetWidth / 2)) + 'px'; b.style.top = r.bottom - R0.top + 6 + 'px';
+    clearTimeout(sayT); sayT = setTimeout(() => b.remove(), 2600);
+  }
+  let busy = false;
+  function give(i) {
+    if (busy) return; const r = C.deliver(S, i); if (!r) return; busy = true; lastAct = now();
+    const card = odEls[i], gb = card.querySelector('.g');
+    r.items.forEach(x => { const e = els.get(x.it.id); if (e) fly(srcOf(x.it), e, gb, 1, c); });
+    sfx.coin(); fly(COIN, card, $('#coin'), 6, 26); card.classList.remove('ok'); card.classList.add('out'); card.querySelector('.desk').style.visibility = 'hidden';
+    if (S.tut === 2) S.tut = 3;
+    sel = -1; sync(); top(); info(); save();
+    setTimeout(() => { busy = false; orders(i); if (r.tea != null) anim(r.tea, 'pop'); }, calm ? 0 : 430);
+    r.ups.forEach(u => queue(() => ({ html: `<img class="hero s" alt="" src="${A.gooseUri('keeper', 'happy')}"><h2>店长升到 ${u.lv} 级</h2><p>金币 +${u.coin}，体力 +30\n顾客们开始惦记更好的包了</p><button class="btn" data-x>好耶</button>`, snd: 'win' })));
+  }
+
+  // ---------- 底部信息栏 ----------
+  let tipN = Math.floor(Math.random() * 6);
+  const TUT = ['点一下缝纫机，它会掉出材料', '把两个一样的拖到一起，合成新东西', '顾客要的东西齐了，点绿色「交货」', '金币够了，点左边去装修商场'];
+  function info() {
+    const b = $('#info'), it = S.b[sel]; b.textContent = '';
+    const put = (img, title, sub, lv) => { if (img) { const i = el('<img alt="">'); i.src = img; b.append(i); } const t = el('<div class="tx"></div>'); if (title) { const h = el('<b></b>'); h.textContent = title; t.append(h); } const p = el('<span></span>'); if (lv) { const m = el('<em></em>'); m.textContent = lv; p.append(m); } p.append(sub); t.append(p); b.append(t); return t; };
+    const btn = (html, cls, fn) => { const x = el(`<button class="btn ${cls}">${html}</button>`); x.onclick = fn; b.append(x); };
+    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut < 4 ? TUT[S.tut] : D.TIPS[tipN % D.TIPS.length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
+    if (it.k === 'x') return put(srcOf(it), '没拆的快递', it.hp > 1 ? `在旁边合成 ${it.hp} 次就能打开` : '在旁边合成一次就能打开');
+    if (it.k === 'g') {
+      const ch = D.CHAINS[it.c], l = S.gl[it.c], cost = D.GEN_COST[l - 1];
+      put('', ch.gen, '点它出' + ch.name + '材料', l + '级');
+      if (cost) btn(`<span>升级<br>${cost}</span>`, S.coin >= cost ? 'g' : 'no', () => { if (C.upgrade(S, it.c)) { sfx.win(); anim(sel, 'pop'); toast(`${ch.gen}升到 ${l + 1} 级，掉的材料更好了`); refresh(); } else { sfx.no(); toast(`还差 ${cost - S.coin} 金币`); } });
+      return;
+    }
+    const k = C.code(it), m = meta(k), i = sel;
+    put('', m.name, m.desc, m.l === C.maxL(it.c) ? '顶级' : m.l + '级');
+    if (m.ch.use) btn(m.ch.use === 'energy' ? `<span>喝掉<br>+${m.ch.val[m.l - 1]}</span>` : `<span>收下<br>+${m.ch.val[m.l - 1]}</span>`, 'g', () => useIt(i));
+    else btn(`<span>卖掉<br>+${C.sellPrice(it)}</span>`, 'w', () => {
+      const e = els.get(it.id), r = C.sell(S, i); if (!r) return; fly(COIN, e, $('#coin'), 2, 24); sfx.coin(); sel = -1; refresh();
+      toast(`卖掉了${m.name}`, '撤销', () => { if (C.unsell(S, r)) { refresh(); toast('拿回来了'); } });
+    });
+  }
+  function useIt(i) {
+    const e = els.get(S.b[i].id), src = srcOf(S.b[i]), r = C.use(S, i); if (!r) return;
+    if (r.kind === 'energy') { fly(src, e, $('#en'), 1, c); sfx.merge(6); } else { fly(COIN, e, $('#coin'), 5, 26); sfx.coin(); }
+    sel = -1; refresh();
+  }
+  let toT;
+  function toast(t, act, fn) {
+    const b = $('#toast'); b.textContent = t; b.classList.toggle('act', !!act);
+    if (act) { const x = el('<button></button>'); x.textContent = act; x.onclick = () => { b.classList.remove('on', 'act'); fn(); }; b.append(x); }
+    b.classList.add('on'); clearTimeout(toT); toT = setTimeout(() => b.classList.remove('on', 'act'), act ? 4200 : 2200);
+  }
+  function refresh() { C.drainInbox(S).forEach(i => setTimeout(() => anim(i, 'pop'))); sync(); orders(); top(); info(); save(); }
+
+  // ---------- 触摸 ----------
+  const cellAt = e => { const r = lay.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / c), y = Math.floor((e.clientY - r.top) / c); return x < 0 || y < 0 || x >= C.W || y >= C.H ? -1 : y * C.W + x; };
+  const inBox = (e, q) => { const r = $(q).getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
+  let overEl = null;
+  board.addEventListener('pointerdown', e => {
+    if (drag || e.button) return; const i = cellAt(e); lastAct = now(); if (i < 0) return;
+    const it = S.b[i]; if (!it) { sel = -1; sync(); info(); return; }
+    drag = { i, id: it.id, x: e.clientX, y: e.clientY, on: false, pid: e.pointerId, fixed: it.k === 'x' }; try { board.setPointerCapture(e.pointerId); } catch (x) { }
+  });
+  board.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pid || drag.fixed) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, x = els.get(drag.id); if (!x) return;
+    if (!drag.on) { if (Math.hypot(dx, dy) < 7) return; drag.on = true; x.classList.add('drag'); sel = -1; selBox.style.display = 'none'; }
+    const [a, b] = xy(drag.i); x.style.transform = `translate3d(${a + dx}px,${b + dy}px,0)`;
+    const t = cellAt(e), o = t >= 0 && C.canMerge(S.b[drag.i], S.b[t]) ? els.get(S.b[t].id) : null;
+    if (o !== overEl) { overEl && overEl.classList.remove('over'); o && o.classList.add('over'); overEl = o; }
+    $('#store').classList.toggle('over', S.b[drag.i].k === 'i' && inBox(e, '#store'));
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null; lastAct = now();
+    overEl && overEl.classList.remove('over'); overEl = null; $('#store').classList.remove('over');
+    const x = els.get(d.id); x && x.classList.remove('drag');
+    if (e.type === 'pointercancel') return refresh();
+    if (!d.on) return tap(d.i);
+    if (inBox(e, '#store')) {
+      if (C.stash(S, d.i)) { sfx.box(); toast('已放进仓库'); } else { sfx.no(); toast(S.b[d.i].k === 'g' ? '工作台不能收进仓库' : '仓库满了'); }
+      return refresh();
+    }
+    const t = cellAt(e); if (t < 0) return refresh();
+    const r = C.move(S, d.i, t);
+    if (r.type === 'merge') {
+      sfx.merge(r.it.l); sel = t; if (S.tut === 1) S.tut = 2;
+      refresh(); anim(t, 'pop'); sparkle(t);
+      if (r.opened.length) { setTimeout(sfx.box, 90); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); } r.hit.forEach(i => anim(i, 'hit'));
+      if (r.bonus != null) flyIn(r.bonus, t);
+      if (r.fresh && C.bag(r.it.c) && r.it.l >= 5) found(C.code(r.it));
+    } else { if (r.type !== 'none') { sel = t; sfx.tap(); } refresh(); }
+  };
+  board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
+  document.addEventListener('touchmove', e => { if (!e.target.closest('#view,#card')) e.preventDefault(); }, { passive: false });
+  for (const g of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(g, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });
+
+  function tap(i) {
+    const it = S.b[i]; if (!it) return refresh();
+    if (it.k === 'g') {
+      const r = C.produce(S, i); sel = i;
+      if (r.err === 'energy') { sfx.no(); refresh(); return noEnergy(); }
+      if (r.err === 'full') { sfx.no(); toast('棋盘满了，先合一合、卖一卖'); return refresh(); }
+      sfx.tap(); if (S.tut === 0) S.tut = 1; refresh(); anim(i, 'tap'); flyIn(r.to, i); return;
+    }
+    if (sel === i && it.k === 'i' && D.CHAINS[it.c].use) return useIt(i);
+    sel = i; tone(520, .05, 'triangle', .08); sync(); info(); anim(i, it.k === 'x' ? 'hit' : 'tap');
+  }
+  function sparkle(i) {
+    if (calm) return; const [x, y] = xy(i);
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.05 + Math.random(), s = el(`<div style="position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:${['#ffd84f', '#ff7d97', '#fff'][k % 3]};z-index:8;pointer-events:none"></div>`); lay.append(s);
+      const m = x + c / 2 - 4, n = y + c / 2 - 4; s.animate([{ transform: `translate(${m}px,${n}px)` }, { transform: `translate(${m + Math.cos(a) * c * .8}px,${n + Math.sin(a) * c * .8}px) scale(.2)`, opacity: .4 }], { duration: 380, easing: 'ease-out' }).onfinish = () => s.remove();
+    }
+  }
+
+  // ---------- 弹窗 ----------
+  const Q = []; let cur = null;
+  const queue = f => { Q.push(f); if (!cur) setTimeout(next, 500); };
+  function next() { if (cur || !Q.length) return; const o = Q.shift()(); if (o) open(o); else next(); }
+  function open(o) {
+    cur = o; const k = $('#card'); k.innerHTML = o.html; k.scrollTop = 0; $('#dlg').classList.add('on'); if (o.snd) sfx[o.snd]();
+    k.style.animation = 'none'; k.offsetWidth; k.style.animation = '';
+    k.querySelectorAll('[data-x]').forEach(b => b.onclick = close); o.on && o.on(k);
+  }
+  function close() { const o = cur; cur = null; $('#dlg').classList.remove('on'); o && o.end && o.end(); lastAct = now(); setTimeout(next, 120); }
+  $('#dlg').onclick = e => { if (e.target.id === 'dlg' && cur && cur.soft) close(); };
+  const X = '<button class="x" data-x aria-label="关闭">×</button>';
+
+  function found(k) {
+    const m = meta(k), gain = m.l * 5; S.coin += gain; S.seen[k] = 2; save();
+    queue(() => ({ snd: 'win', html: `<div class="burst"><img class="hero" alt="" src="${A.item(k)}"></div><h2>${m.name}</h2><p>${m.desc}</p><button class="btn" data-x>${A.icon('coin')}收下 +${gain}</button>`, end: () => { fly(COIN, $('#board'), $('#coin'), 5, 26); top(); } }));
+  }
+  function noEnergy() {
+    const rdy = C.teaReady(S, now());
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item('w2')}"><h2>店长累了</h2><p>${rdy ? '喝杯免费奶茶，马上满血复活' : '体力每 15 秒回 1 点\n棋盘上的奶茶也能喝'}</p><button class="btn ${rdy ? 'g' : 'w'}" id="nt">${rdy ? '干杯 +40' : '歇一会儿'}</button>`, on: k => k.querySelector('#nt').onclick = () => { close(); if (rdy) drink(); } });
+  }
+  function drink() { if (C.freeTea(S, now())) { fly(A.item('w2'), $('#tea'), $('#en'), 1, 36); sfx.merge(6); toast('体力 +40'); top(); save(); } else { sfx.no(); toast('下一杯还在做'); } }
+  $('#tea').onclick = drink;
+  function howto(k) {
+    const m = meta(k), chain = m.ch.items.slice(0, m.l).map((_, i) => `<div class="cell"><img alt="" src="${A.item(k[0] + (i + 1))}"></div>`).join('');
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(k)}"><h2>${m.name}</h2><p>${m.desc}</p><div class="chain"><h3>点${m.ch.gen}出材料，两两合成</h3><div>${chain}</div></div><button class="btn" data-x>知道了</button>` });
+  }
+  $('#store').onclick = () => {
+    const draw = k => {
+      const cost = C.slotCost(S);
+      k.innerHTML = `${X}<h2>仓库</h2><p>把东西拖到「仓库」按钮上就能存\n点一下放回棋盘</p><div class="slots">${[...Array(S.slots)].map((_, i) => `<button class="cell" data-s="${i}">${S.store[i] ? `<img alt="${meta(C.code(S.store[i])).name}" src="${srcOf(S.store[i])}">` : ''}</button>`).join('')}</div>${S.slots < 12 ? `<button class="btn ${S.coin >= cost ? '' : 'no'}" id="bs">加一格 ${A.icon('coin')}${cost}</button>` : ''}`;
+      k.querySelector('[data-x]').onclick = close;
+      k.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (!S.store[b.dataset.s]) return; if (C.unstash(S, +b.dataset.s) < 0) { sfx.no(); toast('棋盘没有空位'); } else { sfx.tap(); refresh(); draw(k); } });
+      const bs = k.querySelector('#bs'); if (bs) bs.onclick = () => { if (C.buySlot(S)) { sfx.coin(); refresh(); draw(k); } else { sfx.no(); toast(`还差 ${cost - S.coin} 金币`); } };
+    };
+    open({ soft: 1, html: '', on: draw });
+  };
+  function album() {
+    const all = ['d', 'p', 't'].reduce((a, x) => a + C.maxL(x), 0), got = Object.keys(S.seen).filter(k => C.bag(k[0])).length;
+    const draw = k => {
+      k.innerHTML = `${X}<h2>包包图鉴</h2><p>已收集 ${got} / ${all}</p>` + ['d', 'p', 't'].map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div>${D.CHAINS[x].items.map((_, i) => { const id = x + (i + 1), s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
+      k.querySelector('[data-x]').onclick = close;
+      k.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+        const id = b.dataset.k, s = S.seen[id];
+        if (s === 1) { S.seen[id] = 2; S.coin += 3; b.classList.remove('new'); sfx.coin(); top(); save(); } else sfx.tap();
+        const m = meta(id); k.querySelector('#ad').textContent = s ? `${m.name}：${m.desc}` : '还没见过，继续合成看看';
+      });
+    };
+    open({ soft: 1, html: '', on: draw });
+  }
+  const b64 = { en: s => btoa(unescape(encodeURIComponent(s))), de: s => decodeURIComponent(escape(atob(s.trim()))) };
+  function menu() {
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.gooseUri('keeper')}"><h2 id="mn"></h2><p>合成 ${S.n.merge} 次，接待 ${S.n.order} 位顾客</p><div class="row"><button class="btn" id="ma">${A.icon('book')}图鉴</button><button class="btn w" id="ms">${S.mute ? '打开声音' : '关掉声音'}</button><button class="btn w" id="mh">装到桌面</button><button class="btn w" id="mb">备份存档</button></div>`, on: k => {
+      k.querySelector('#mn').textContent = (S.name || '神秘') + '店长';
+      k.querySelector('#ma').onclick = () => { close(); album(); }; k.querySelector('#mb').onclick = () => { close(); backup(); }; k.querySelector('#mh').onclick = () => { close(); open({ soft: 1, html: `${X}<h2>装到手机桌面</h2>${HOME}<button class="btn" data-x>知道了</button>` }); };
+      k.querySelector('#ms').onclick = e => { S.mute = !S.mute; e.target.textContent = S.mute ? '打开声音' : '关掉声音'; sfx.coin(); save(); };
+    } });
+  }
+  $('#menu').onclick = menu;
+  function backup() {
+    open({ html: `${X}<h2>备份存档</h2><p>复制这段文字存到备忘录。换手机或重装时，把它粘贴回来点「恢复」</p><textarea id="sv" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea><div class="row"><button class="btn" id="sc">复制</button><button class="btn w" id="sr">恢复</button></div><p id="sm" style="margin-top:10px;min-height:24px"></p>`, on: k => {
+      const t = k.querySelector('#sv'), m = k.querySelector('#sm'), own = b64.en(JSON.stringify(S)); t.value = own; let sure = false;
+      k.querySelector('#sc').onclick = async () => { t.value = own; try { await navigator.clipboard.writeText(own); } catch (e) { t.focus(); t.select(); try { document.execCommand('copy'); } catch (x) { } } m.textContent = '已复制，去备忘录粘贴吧'; };
+      t.oninput = () => { sure = false; m.textContent = ''; };
+      k.querySelector('#sr').onclick = () => {
+        let s; try { s = C.revive(b64.de(t.value), now()); } catch (e) { m.textContent = '这段存档不完整，再复制一次试试'; return; }
+        if (!sure) { sure = true; m.textContent = `存档：${s.name || '神秘'}店长，${s.lv} 级。会覆盖现在的进度，再点一次「恢复」确认`; return; }
+        S = s; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); refresh(); if (document.body.classList.contains('m')) drawMall(); toast('欢迎回来');
+      };
+    } });
+  }
+
+  // ---------- 商场 ----------
+  const names = D.FLOORS.map(f => f.name);
+  function drawMall(newT = -1) {
+    $('#view').innerHTML = A.mall(S.task, names);
+    if (newT >= 0) { const g = $('#tk' + newT); g && g.classList.add('new'); }
+    const t = C.taskInfo(S), p = $('#panel');
+    p.innerHTML = `<button class="big" id="back">${A.icon('counter')}回柜台</button><div class="tx"></div>` + (t ? `<button class="btn ${S.coin >= t.cost ? 'g' : 'no'}" id="fix">${A.icon('coin')}${t.cost}</button>` : '');
+    p.querySelector('.tx').innerHTML = t ? `<small>${t.F.name}</small>${t.name}<div id="steps">${[0, 1, 2, 3].map(i => `<i class="${i < t.k ? 'on' : ''}"></i>`).join('')}</div>` : '<small>全馆落成</small>今天也是热闹的一天';
+    $('#back').onclick = () => { document.body.classList.remove('m'); sfx.tap(); fit(); refresh(); };
+    if (t) $('#fix').onclick = fix;
+  }
+  const scrollTo_ = (f, smooth) => { const v = $('#view'), g = $('#fl' + Math.min(4, f)); if (!g) return; const r = g.getBoundingClientRect(), R0 = v.getBoundingClientRect(); v.scrollTo({ top: v.scrollTop + r.top - R0.top - (R0.height - r.height) / 2, behavior: smooth && !calm ? 'smooth' : 'auto' }); };
+  function fix() {
+    const t0 = C.taskInfo(S), r = C.renovate(S);
+    if (!r) { sfx.no(); toast(`还差 ${t0.cost - S.coin} 金币，回柜台接单吧`); return; }
+    if (S.tut < 4) S.tut = 4;
+    const top0 = $('#view').scrollTop; drawMall(S.task - 1); $('#view').scrollTop = top0; scrollTo_(r.t.f, true); sfx.win(); top(); save();
+    if (r.done) {
+      const f = r.t.f, G = D.GIFT;
+      queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.gooseUri(['lady', 'lady', 'star', 'granny', 'queen'][f], 'happy')}"><h2>${f === 4 ? '天台' : names[f].split(' ')[0]}装修完成</h2><p>${r.done.story}</p><p class="note">${r.done.reward}</p><button class="btn" data-x>${f === 4 ? '开香槟' : '继续'}</button>`, end: () => {
+        if (f === 4) { confetti(); if (G.message) queue(() => ({ html: '<h2>给你的信</h2><p id="lt"></p><button class="btn" data-x>收好</button>', on: k => k.querySelector('#lt').textContent = G.message + (G.from ? '\n—— ' + G.from : '') })); }
+        else scrollTo_(f + 1, true);
+      } }));
+    }
+  }
+  function confetti() {
+    if (calm) return; const a = $('#app'), w = a.clientWidth, h = a.clientHeight;
+    for (let i = 0; i < 70; i++) { const s = el(`<div class="fly" style="width:9px;height:14px;background:${['#ffd84f', '#ff6f91', '#4cc0c8', '#b98af0', '#fff'][i % 5]}"></div>`); a.append(s); const x = Math.random() * w; s.animate([{ transform: `translate(${x}px,-20px) rotate(0)` }, { transform: `translate(${x + (Math.random() - .5) * 140}px,${h + 20}px) rotate(${Math.random() * 900}deg)` }], { duration: 1800 + Math.random() * 1800, delay: Math.random() * 700, fill: 'backwards' }).onfinish = () => s.remove(); }
+  }
+  $('#toMall').onclick = () => { sfx.tap(); document.body.classList.add('m'); drawMall(); const t = C.taskInfo(S); scrollTo_(t ? t.f : 0); };
+
+  // ---------- 开场 ----------
+  const ua = navigator.userAgent, inWx = /MicroMessenger/i.test(ua), solo = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
+  const HOME = `<p class="note">${inWx ? '现在是在微信里打开的。请点右上角「⋯」，选「在 Safari 中打开」，再按下面的步骤做。\n\n' : ''}1. 用 Safari 打开，点分享按钮（方框里一个向上的箭头）\n2. 往下翻，选「添加到主屏幕」\n3. 以后从桌面的大鹅图标进，全屏、断网也能玩\n\n桌面版和 Safari 里的进度是分开存的，建议先装好再开玩。</p>`;
+  function intro() {
+    const G = D.GIFT;
+    const name = () => open({ html: `<img class="hero" alt="" src="${A.gooseUri('keeper', 'happy')}"><h2>肥鹅购物广场</h2><p id="hi"></p><input id="nm" maxlength="8" placeholder="店长怎么称呼？" autocomplete="off" aria-label="店长名字"><button class="btn" id="st">开门营业</button>`, on: k => {
+      k.querySelector('#hi').textContent = (G.from ? G.from + '送你一栋楼。\n' : '') + '这栋旧楼归你管了。合成包包，招待肥鹅，把它一层层变回全城最热闹的商场。';
+      const n = k.querySelector('#nm'); n.value = G.to; k.querySelector('#st').onclick = () => { S.name = n.value.trim().slice(0, 8); n.blur(); opened = true; save(); sfx.honk(); close(); refresh(); setTimeout(fit, 300); };
+    } });
+    if ((/iPhone|iPad|iPod/.test(ua) && !solo && self === top_()) || inWx) open({ html: `<img class="hero s" alt="" src="${A.gooseUri('keeper')}"><h2>先把大鹅装到桌面</h2>${HOME}<button class="btn w" data-x>先在这里玩</button>`, end: name });
+    else name();
+  }
+  const top_ = () => { try { return window.top; } catch (e) { return null; } };
+
+  function back() {
+    C.regen(S, now()); away = C.offline(S, now());
+    if (away > 0) { const a = away; queue(() => ({ snd: 'coin', html: `<img class="hero s" alt="" src="${A.gooseUri('keeper', 'happy')}"><h2>欢迎回来</h2><p>你不在的时候，商场自己赚了一点</p><button class="btn" data-x>${A.icon('coin')}收下 +${a}</button>`, end: () => fly(COIN, $('#board').clientWidth ? $('#board') : $('#view'), $('#coin'), 6, 26) })); }
+    refresh();
+  }
+  addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
+  let hid = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = 1; save(); } else if (hid) { hid = 0; if (drag) { drag = null; sync(true); } back(); } });
+  addEventListener('pagehide', save);
+  setInterval(() => {
+    if (document.hidden) return; C.regen(S, now()); top();
+    if (!cur && !drag && now() - lastAct > 7000 && !document.body.classList.contains('m')) { lastAct = now(); if (S.b[sel] == null) { tipN++; info(); } const h = C.hint(S); if (h) h.forEach(i => anim(i, 'tip')); }
+  }, 1000);
+
+  fit(); if (isNew) { refresh(); intro(); } else back();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(fit, 50));
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && self === top_()) navigator.serviceWorker.register('sw.js').catch(() => { });
+}
