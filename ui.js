@@ -59,11 +59,24 @@
       e.classList.toggle('x', it.k === 'x'); e.classList.toggle('gen', it.k === 'g' || it.k === 'w'); e.classList.toggle('tbl', it.k === 'w'); e.classList.toggle('want', mark.has(i));
       if (it.k === 'g') { const cost = C.genCost(S, it.c); e.lastChild.textContent = S.gl[it.c]; e.classList.toggle('up', !!cost && S.coin >= cost); }
       if (it.k === 'w') { e.lastChild.textContent = it.l; e.classList.toggle('up', partFor(it) >= 0);
-        const u = e.children[1], rd = C.result(S, it), sg = (rd || '') + (it.in || []).map(C.code); if (u.k !== sg) { u.k = sg; u.className = rd ? 'rd' : ''; u.innerHTML = rd ? `<img alt="" src="${A.item(rd)}">` : (it.in || []).map(x => `<img alt="" src="${A.item(C.code(x))}">`).join(''); } }
+        const u = e.children[1], mk = it.mk, rd = C.result(S, it), sg = (mk ? mk.k + mk.end : rd || '') + (it.in || []).map(C.code); e.classList.toggle('mk', !!mk); if (u.k !== sg && mk) { u.k = sg; u.className = 'mk'; u.innerHTML = `<img alt="" src="${A.item(mk.k)}"><b></b>`; clock(it); } else if (u.k !== sg) { u.k = sg; u.className = rd ? 'rd' : ''; u.innerHTML = rd ? `<img alt="" src="${A.item(rd)}">` : (it.in || []).map(x => `<img alt="" src="${A.item(C.code(x))}">`).join(''); } }
     });
     for (const [id, e] of els) if (!live.has(id)) { e.remove(); els.delete(id); }
     if (sel >= 0 && !S.b[sel]) sel = -1;
     selBox.style.display = sel >= 0 ? 'block' : 'none'; if (sel >= 0) selBox.style.transform = tf(sel);
+  }
+  // 正在做的台子：倒计时和进度条
+  const leftT = w => Math.ceil(C.left(w, now()) / 1000), leftS = w => leftT(w) ? `还要 ${leftT(w)} 秒` : '做好了，腾一格就出来';
+  function clock(w) { const e = els.get(w.id), b = e && e.querySelector('u.mk b'); if (!b) return; const t = leftT(w); b.textContent = t ? t + '秒' : '好了'; b.style.setProperty('--p', Math.round(100 - 100 * C.left(w, now()) / (w.mk.dur || 1)) + '%'); }
+  // 每秒看一次：到点的成品跳到棋盘上
+  function cooks() {
+    if (drag || busy || document.body.classList.contains('m')) return;
+    const r = C.finish(S, now());
+    if (r.length) {
+      refresh(); sfx.merge(7); lastAct = now();
+      r.forEach(x => { flyIn(x.at, x.from); anim(x.at, 'pop'); anim(x.from, 'hit'); sparkle(x.at); if (x.bonus != null) flyIn(x.bonus, x.at); if (x.fresh && S.tut >= 4 && !D.CHAINS[x.k[0]].wrap) found(x.k); });
+    } else if (!cur) orders();
+    S.b.forEach(w => w && w.mk && clock(w)); const t = $('#mkT'), w = S.b[sel]; if (t && w && w.mk) t.textContent = leftS(w);
   }
   const partFor = w => S.b.findIndex(x => C.isPart(x) && C.canMerge(x, w)); // 棋盘上正好能装到这张台子上的零件
   const anim = (i, cls) => { const it = S.b[i], e = it && els.get(it.id); if (!e) return; e.classList.remove(cls); e.offsetWidth; e.classList.add(cls); setTimeout(() => e.classList.remove(cls), 1300); };
@@ -90,13 +103,13 @@
   $('#en').prepend(el(A.icon('bolt'))); $('#coin').prepend(el(A.icon('coin'))); $('#menu').innerHTML = A.icon('gear');
   $('#tea img').src = A.item('w2');
   $('#toMall').insertAdjacentHTML('beforeend', A.icon('mall') + '<span class="tl">商业街</span>'); $('#toSt').innerHTML = A.icon('mall') + '商业街'; $('#store').innerHTML = A.icon('box') + '<span>仓库</span>';
-  let shown = -1, roll;
+  let shown = -1, roll; const big = n => n < 1e5 ? n : (Math.floor(n / 1e3) / 10) + '万'; // 位数太多小屏放不下
   function top() {
     enT.innerHTML = `${S.en}<small>/${C.enMax(S)}</small>`;
     if (shown !== S.coin) {
       cancelAnimationFrame(roll); const a = shown < 0 ? S.coin : shown, b = S.coin, t0 = performance.now();
-      const step = t => { const p = Math.min(1, (t - t0) / 420); shown = Math.round(a + (b - a) * p); coT.textContent = shown; if (p < 1) roll = requestAnimationFrame(step); };
-      if (document.hidden || a === b) { shown = b; coT.textContent = b; } else roll = requestAnimationFrame(step);
+      const step = t => { const p = Math.min(1, (t - t0) / 420); shown = Math.round(a + (b - a) * p); coT.textContent = big(shown); if (p < 1) roll = requestAnimationFrame(step); };
+      if (document.hidden || a === b) { shown = b; coT.textContent = big(b); } else roll = requestAnimationFrame(step);
     }
     $('#lv b').textContent = S.lv; $('#lv').style.setProperty('--x', Math.round(100 * S.xp / C.xpNeed(S.lv)) + '%');
     const left = C.teaWait(S, now()), rdy = !left; $('#tea').classList.toggle('wait', !rdy);
@@ -110,18 +123,18 @@
   const odEls = [];
   function orders(entering = -1) {
     S.orders.forEach((o, i) => {
-      const k0 = o.need[0], ok = C.have(S, o.need), all = ok.every(x => x >= 0), coin = C.coinOf(S, o), away = !C.local(S, k0), nd = C.needs(S, k0), sig = o.g + o.need + coin + nd.map(x => x.k);
+      const k0 = o.need[0], ok = C.have(S, o.need), all = ok.every(x => x >= 0), coin = C.coinOf(S, o), away = !C.local(S, k0), nd = C.needs(S, k0), far = away ? C.making(S, k0, now()) : -1, aw = far > 0 ? '在做' : far === 0 ? '做好了' : '调货', sig = o.g + o.need + coin + aw + nd.map(x => x.k + C.isCooking(x.at));
       let e = odEls[i];
       if (!e || e.sig !== sig) {
-        const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${coin}</span></span><div class="desk cr">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}<button class="mt${away ? ' aw' : nd.length > 4 ? ' sm' : ''}" aria-label="看配方">${away ? A.icon('mall') + '调货' : nd.map(x => `<i><img alt="${meta(x.k).name}" src="${A.item(x.k)}"></i>`).join('')}</button></div><button class="go">交货</button></div>`);
+        const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${coin}</span></span><div class="desk cr">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}<button class="mt${away ? ' aw' : nd.length > 4 ? ' sm' : ''}" aria-label="看配方">${away ? A.icon('mall') + aw : nd.map(x => `<i${C.isCooking(x.at) ? ' class="ck"' : ''}><img alt="${meta(x.k).name}" src="${A.item(x.k)}"></i>`).join('')}</button></div><button class="go">交货</button></div>`);
         n.sig = sig; if (e) e.replaceWith(n); else $('#orders').append(n); odEls[i] = e = n;
         n.querySelector('.g').onclick = () => { const G = D.GUESTS.find(x => x.id === o.g); const ls = (D.MALLS[S.cur].lines || {})[o.g] || G.lines; sfx.honk(); say(n, G.name, ls[Math.floor(Math.random() * ls.length)]); };
         n.querySelector('.go').onclick = () => give(i);
         n.querySelectorAll('.nd').forEach(b => b.onclick = () => howto(b.dataset.k)); n.querySelector('.mt').onclick = () => howto(o.need[0]);
       }
       const gi = e.querySelector('.g img'), src = A.gooseUri(o.g, all ? 'happy' : ''); if (gi.k !== src) { gi.src = src; gi.k = src; }
-      const mm = !all && !away ? nd.map(x => x.at) : []; e.classList.toggle('ok', all); e.classList.toggle('can', mm.length > 0 && mm.every(x => x >= 0));
-      e.querySelectorAll('.mt i').forEach((b, q) => b.classList.toggle('on', mm[q] >= 0));
+      const mm = !all && !away ? nd.map(x => x.at) : []; e.classList.toggle('ok', all); e.classList.toggle('can', mm.length > 0 && mm.every(x => x >= 0 && !C.isCooking(x)));
+      e.querySelectorAll('.mt i').forEach((b, q) => b.classList.toggle('on', mm[q] >= 0 && !C.isCooking(mm[q])));
       e.querySelectorAll('.nd').forEach((b, q) => { const t = b.querySelector('.ic'); if (ok[q] >= 0 && !t) b.append(el(A.icon('check'))); else if (ok[q] < 0 && t) t.remove(); });
     });
   }
@@ -142,11 +155,9 @@
   }
   function takeOff(t, n) { const e = C.unload(S, t, n); if (e < 0) { sfx.no(); return toast('棋盘满了，没地方放'); } sfx.tap(); refresh(); flyIn(e, t); }
   function craftAt(t) {
-    const r = C.craft(S, t); lastAct = now(); if (!r) return; if (r.err) { sfx.no(); return toast('棋盘满了，先腾一格出来'); }
-    if (S.tut < 4) sel = -1; refresh(); anim(t, 'hit');
-    const e = els.get(r.it.id); if (e && !calm) { e.style.visibility = 'hidden'; setTimeout(() => { e.style.visibility = ''; flyIn(r.at, t); anim(r.at, 'pop'); sparkle(r.at); }, 260); }
-    sfx.box(); setTimeout(() => sfx.merge(7), 260); if (r.bonus != null) flyIn(r.bonus, r.at); if (r.kept) { flyIn(r.kept.i, t); toast(`好台子省料，省下一份${meta(C.code(r.kept.it)).name}`); }
-    if (r.fresh && S.tut >= 4 && !D.CHAINS[r.k[0]].wrap) found(r.k);
+    const r = C.craft(S, t, now()); lastAct = now(); if (!r) return; if (r.err) { sfx.no(); return toast(`台子正忙，${leftS(S.b[t])}`); }
+    if (S.tut < 4) sel = -1; refresh(); anim(t, 'pop'); sfx.box();
+    if (r.kept) { flyIn(r.kept.i, t); toast(`好台子省料，省下一份${meta(C.code(r.kept.it)).name}`); }
   }
   let busy = false;
   function give(i) {
@@ -175,16 +186,17 @@
     const btn = (html, cls, fn) => { const x = el(`<button class="btn ${cls}">${html}</button>`); x.onclick = fn; b.append(x); };
     const ask = !it && C.asks(S)[0];
     if (ask) { put(A.item(ask.k), meta(ask.k).name, `${D.MALLS[ask.m].name}在等，做好点它调货`); btn('配方', 'w', () => recipeCard(ask.k)); return; }
-    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && C.taskInfo(S) && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut === 2 && S.orders.some(o => C.have(S, o.need)[0] >= 0) ? '做好啦，点绿色「交货」' : S.tut === 2 && S.b.some(x => x && x.k === 'w' && C.result(S, x)) ? '材料齐了，点两下缝纫台，开始做' : S.tut < 4 ? TUT[S.tut] : tips()[tipN % tips().length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
+    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && C.taskInfo(S) && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut === 2 && S.orders.some(o => C.have(S, o.need)[0] >= 0) ? '做好啦，点绿色「交货」' : S.tut === 2 && S.b.some(x => x && x.mk) ? '缝纫台开工了，等几秒就好' : S.tut === 2 && S.b.some(x => x && x.k === 'w' && C.result(S, x)) ? '材料齐了，点两下缝纫台，开始做' : S.tut < 4 ? TUT[S.tut] : tips()[tipN % tips().length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
     if (it.k === 'x') return put(srcOf(it), it.blind ? '快递盲盒' : '没拆的快递', it.blind ? '在紧挨着它的格子里合成一次就打开，里面都是好东西' : `在紧挨着它的格子里合成 ${it.hp} 次就打开，斜着不算`);
     if (it.k === 'w') {
       const B = D.BENCH[it.t], z = partFor(it), up = it.l < C.BMAX, on = it.in || [];
       if (on.length) { // 台子上有材料：点材料拿下来，凑齐了就能做
         const rd = C.result(S, it), t = sel, box = el('<div class="ld"></div>');
         on.forEach((x, n) => { const q = el(`<button aria-label="拿下${meta(C.code(x)).name}"><img alt="" src="${A.item(C.code(x))}"><s>×</s></button>`); q.onclick = () => takeOff(t, n); box.append(q); }); b.append(box);
-        const tx = el('<div class="tx"><span></span></div>'); tx.firstChild.textContent = rd ? meta(rd).name : '还差材料，继续拖上来'; tx.firstChild.style.fontSize = '14px'; if (on.length < 3) b.append(tx); else box.style.flex = 1;
-        if (rd) btn('制作', 'mk2', () => craftAt(t)); else btn('配方', 'w', () => bench(it.t)); return;
+        const tx = el('<div class="tx"><span></span></div>'); tx.firstChild.textContent = it.mk ? leftS(it) : rd ? meta(rd).name : '还差材料，继续拖上来'; if (it.mk) tx.firstChild.id = 'mkT'; tx.firstChild.style.fontSize = '14px'; if (on.length < 3) b.append(tx); else box.style.flex = 1;
+        if (rd) it.mk ? btn('等一下', 'no', () => craftAt(t)) : btn('制作', 'mk2', () => craftAt(t)); else btn('配方', 'w', () => bench(it.t)); return;
       }
+      if (it.mk) { put(A.item(it.mk.k), meta(it.mk.k).name, leftS(it)).querySelector('span').id = 'mkT'; btn('配方', 'w', () => bench(it.t)); return; }
       put('', B.name, z >= 0 ? '能升级了' : '把材料拖上来做东西', it.l + '级');
       if (z >= 0) btn('升级', 'g', () => fitPart(z, S.b.indexOf(it))); btn('配方', z >= 0 ? 'w' : 'g', () => bench(it.t)); return;
     }
@@ -270,7 +282,7 @@
   function fitPart(z, w) { if (z < 0 || w < 0) return; const e = els.get(S.b[z].id), te = els.get(S.b[w].id); if (e && te) fly(srcOf(S.b[z]), e, te, 1, c); fitted(w, C.move(S, z, w)); }
   function fitted(t, r) {
     sel = t; refresh(); anim(t, 'pop'); sparkle(t); sfx.win(); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); r.hit.forEach(i => anim(i, 'hit'));
-    const p = C.perk(r.bench.l); toast(`${D.BENCH[r.bench.t].name}升到 ${r.bench.l} 级，成品多卖 ${p.sell}%`);
+    const p = C.perk(r.bench.l); toast(`${D.BENCH[r.bench.t].name}升到 ${r.bench.l} 级，做得快 ${p.fast}%，多卖 ${p.sell}%`);
     if (r.gem != null) queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.item('dia')}"><h2>制作台全满级</h2><p>这栋楼的台子都升到顶了。\n以后的零件直接换成钻石${r.gem ? `，这次先换了 ${r.gem} 颗` : ''}</p><button class="btn" data-x>收下</button>` }));
   }
   function tap(i) {
@@ -324,14 +336,14 @@
     const at = C.mats(S, k);
     return C.recipe(k).map((x, q) => {
       const m = meta(x), on = at[q] >= 1000, it = on || S.b[at[q]];
-      const B = C.recipe(x) && D.BENCH[C.benchFor(x)], far = B && !C.local(S, x), note = on ? '已经放在台子上了' : it ? '有了' : far ? `${D.MALLS[C.home(x)].name}的货，去那边做好再调过来` : B ? `先用${B.name}做，点这里看配方` : S.gl[x[0]] ? `${m.ch.gen}出${m.ch.name}，正好 ${m.l} 级` : m.ch.gen + '还没解锁';
+      const B = C.recipe(x) && D.BENCH[C.benchFor(x)], far = B && !C.local(S, x), note = C.isCooking(at[q]) ? '正在做' : on ? '已经放在台子上了' : it ? '有了' : far ? `${D.MALLS[C.home(x)].name}的货，去那边做好再调过来` : B ? `先用${B.name}做，点这里看配方` : S.gl[x[0]] ? `${m.ch.gen}出${m.ch.name}，正好 ${m.l} 级` : m.ch.gen + '还没解锁';
       return `<div class="rw${it ? ' on' : ''}"${B ? ` data-g="${x}"` : ''}><img alt="" src="${A.item(x)}"><span><b>${m.name}</b>${note}</span>${it ? A.icon('check') : `<em>${B ? '成品' : m.l + '级'}</em>`}</div>`;
     }).join('');
   }
-  const ready = k => C.canMake(S, k) && C.mats(S, k).every(i => i >= 0);
+  const ready = k => C.canMake(S, k) && C.mats(S, k).every(i => i >= 0 && !C.isCooking(i));
   function recipeCard(k) {
     const m = meta(k), B = D.BENCH[C.benchFor(k)], h = C.local(S, k) ? C.needs(S, k).find(x => x.at < 0 && !C.local(S, x.k) && C.recipe(x.k)) : { k }, go = h && C.have(S, [k])[0] < 0 && S.malls[C.home(h.k)] ? C.home(h.k) : -1;
-    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(k)}"><h2>${m.name}</h2><p>${m.desc}</p><div class="rc">${rows(k)}</div><p class="note">${go >= 0 ? `在${D.MALLS[go].name}的${D.BENCH[C.benchFor(h.k)].name}上做好${meta(h.k).name}，点它再点「调货」，就送回来了` : C.canMake(S, k) ? `把${B.wrap ? '它们' : '材料'}拖到${B.name}上，再点「制作」` : '继续装修，就能做它了'}</p>${go >= 0 ? `<div class="row"><button class="btn w" data-x>知道了</button><button class="btn g" id="tv">去${D.MALLS[go].name}</button></div>` : '<button class="btn" data-x>知道了</button>'}`, on: e => {
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(k)}"><h2>${m.name}</h2><p>${m.desc}</p><div class="rc">${rows(k)}</div><p class="note">${go >= 0 ? `在${D.MALLS[go].name}的${D.BENCH[C.benchFor(h.k)].name}上做好${meta(h.k).name}，点它再点「调货」，就送回来了` : C.canMake(S, k) ? `把${B.wrap ? '它们' : '材料'}拖到${B.name}上，再点「制作」，${C.secs(k, C.benchLv(S, C.benchFor(k)))} 秒做好` : '继续装修，就能做它了'}</p>${go >= 0 ? `<div class="row"><button class="btn w" data-x>知道了</button><button class="btn g" id="tv">去${D.MALLS[go].name}</button></div>` : '<button class="btn" data-x>知道了</button>'}`, on: e => {
       const t = e.querySelector('#tv'); if (t) t.onclick = () => { close(); travel(go); };
       e.querySelectorAll('[data-g]').forEach(x => x.onclick = () => { close(); recipeCard(x.dataset.g); });
     } });
@@ -346,7 +358,7 @@
   // 一张制作台：等级、怎么升级、现在能做的成品
   function bench(t) {
     const B = D.BENCH[t], lv = C.benchLv(S, t), wi = S.b.findIndex(x => x && x.k === 'w' && x.t === t), z = wi >= 0 ? partFor(S.b[wi]) : -1, pk = C.perk(lv), nx = C.perk(lv + 1), left = D.PART_EVERY - S.n.order % D.PART_EVERY;
-    const lvl = `<p>${lv} 级　${lv > 1 ? `成品多卖 ${pk.sell}%，${pk.save}% 机会省一份材料` : '做' + B.makes}</p>` + (lv < C.BMAX ? `<div class="rc"><div class="rw${z >= 0 ? ' on' : ''}"><img alt="" src="${A.item('z' + lv)}"><span><b>${meta('z' + lv).name}${z >= 0 ? '' : '：还没有'}</b>升到 ${lv + 1} 级：多卖 ${nx.sell}%，省料 ${nx.save}%</span>${z >= 0 ? '<button class="btn g" id="bz">升级</button>' : `<em>${lv}级</em>`}</div></div>${z >= 0 ? '' : `<p class="note">店长升级会送零件。再接待 ${left} 位顾客也送一个，两个一样的能合成</p>`}` : '');
+    const lvl = `<p>${lv} 级　${lv > 1 ? `做得快 ${pk.fast}%，多卖 ${pk.sell}%，${pk.save}% 机会省料` : '做' + B.makes}</p>` + (lv < C.BMAX ? `<div class="rc"><div class="rw${z >= 0 ? ' on' : ''}"><img alt="" src="${A.item('z' + lv)}"><span><b>${meta('z' + lv).name}${z >= 0 ? '' : '：还没有'}</b>升到 ${lv + 1} 级：快 ${nx.fast}%，多卖 ${nx.sell}%，省料 ${nx.save}%</span>${z >= 0 ? '<button class="btn g" id="bz">升级</button>' : `<em>${lv}级</em>`}</div></div>${z >= 0 ? '' : `<p class="note">店长升级会送零件。再接待 ${left} 位顾客也送一个，两个一样的能合成</p>`}` : '');
     const want = S.orders.map(o => o.need[0]).concat(C.asks(S).map(x => x.k)).filter(k => C.have(S, [k])[0] < 0).flatMap(k => [k, ...C.leaves(S, k).filter(x => C.recipe(x) && C.have(S, [x])[0] < 0)]), all = Object.keys(D.RECIPES).filter(k => C.benchFor(k) === t);
     const can = all.filter(k => C.canMake(S, k)).sort((a, b) => want.includes(b) - want.includes(a) || ready(b) - ready(a) || C.units(a) - C.units(b)), lock = all.length - can.length;
     open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(deskArt(t, lv))}"><h2>${B.name}</h2>${lvl}<div class="bl">${can.map(k => { const at = C.mats(S, k); return `<button data-k="${k}" class="${ready(k) ? 'rd' : ''}"><img alt="" src="${A.item(k)}"><span><b>${meta(k).name}</b>${want.includes(k) ? '<em>顾客在等</em>' : ''}</span>${C.recipe(k).map((x, q) => `<i class="${at[q] >= 0 ? 'on' : ''}"><img alt="${meta(x).name}" src="${A.item(x)}"></i>`).join('')}</button>`; }).join('')}</div>${lock ? `<p class="note">还有 ${lock} 款，继续装修就能解锁</p>` : ''}`, on: b => { b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { close(); recipeCard(x.dataset.k); }); const u = b.querySelector('#bz'); if (u) u.onclick = () => { close(); fitPart(z, wi); }; } });
@@ -459,8 +471,8 @@
   // ---------- 商业街 ----------
   function drawStreet(at = S.cur) {
     const nm = C.nextMall(S), v = $('#view');
-    const info = D.MALLS.map((m, i) => { const k = C.taskOf(S, i); return { open: k >= 0, floors: Math.floor(Math.max(0, k) / 4), name: m.name, note: i && !C.full(S, i - 1) ? '先装修完上一栋' : m.price + ' 金币' }; }).concat(D.SOON.map((n, i) => ({ soon: i + 1, name: n, note: '敬请期待' })));
-    v.classList.add('st'); v.innerHTML = A.street(info);
+    const info = D.MALLS.map((m, i) => { const k = C.taskOf(S, i); return { open: k >= 0, full: C.full(S, i), floors: Math.floor(Math.max(0, k) / 4), name: m.name, note: k >= 0 ? `装修 ${k}/${m.floors.length * 4}` : i && !C.full(S, i - 1) ? '先装修完上一栋' : m.price + ' 金币' }; }).concat(D.SOON.map((n, i) => ({ soon: i + 1, name: n, note: '敬请期待' })));
+    v.classList.add('st'); v.innerHTML = A.street(info, S.cur); sizeSt();
     const show = i => {
       const b = info[i], m = D.MALLS[i], p = $('#panel'), k = m ? C.taskOf(S, i) : -1;
       const buy = !b.soon && !b.open && nm && nm.m === i, ok = buy && nm.ready;
@@ -470,8 +482,8 @@
       $('#back').onclick = toCounter;
       const f = $('#fix'); if (f) f.onclick = () => b.open ? enter(i) : buyNow(i);
     };
-    v.querySelectorAll('.bd').forEach(e => { const i = +e.dataset.b, hit = () => { if (info[i].open) return enter(i); sfx.tap(); show(i); }; e.onclick = hit; e.onkeydown = x => { if (x.key === 'Enter' || x.key === ' ') hit(); }; });
-    show(at); requestAnimationFrame(() => { const r = v.clientHeight / 600; v.scrollLeft = (at * A.SW + 15 + A.SW / 2) * r - v.clientWidth / 2; });
+    v.querySelectorAll('.bd').forEach(e => { const i = +e.dataset.b, hit = () => { if (info[i].open) return enter(i); sfx.tap(); show(i); }; e.onclick = () => panned || hit(); e.onkeydown = x => { if (x.key === 'Enter' || x.key === ' ') hit(); }; });
+    show(at); requestAnimationFrame(() => { const [i, j] = A.LOT[at], k = sizeSt(); v.scrollLeft = ((i - j) * 300 + 620) * k - v.clientWidth / 2; v.scrollTop = ((i + j) * 150 - 70 + 260) * k - v.clientHeight / 2; });
   }
   function swap() { sel = -1; odEls.splice(0).forEach(x => x.remove()); theme(); refresh(); } // 换到另一栋楼的棋盘
   function enter(i) { if (i !== S.cur) { C.enter(S, i); swap(); } sfx.tap(); drawMall(); const t = C.taskInfo(S); scrollTo_(t ? t.f : 0); }
@@ -480,7 +492,12 @@
     if (C.buyMall(S) !== i) return; swap(); drawMall(); scrollTo_(0); confetti();
     queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.gooseUri(D.MALLS[i].host || 'cobbler', 'happy')}"><h2>${D.MALLS[i].name}归你了</h2><p>${D.MALLS[i].intro}</p><button class="btn" data-x>去柜台看看</button>`, end: toCounter }));
   }
-  $('#view').addEventListener('wheel', e => { const v = $('#view'); if (v.classList.contains('st') && !e.deltaX) v.scrollLeft += e.deltaY; }, { passive: true });
+  // 街区图的大小：一屏大约看到一栋半楼，上下左右都能拖
+  function sizeSt() { const v = $('#view'), k = Math.max(v.clientHeight / 980, v.clientWidth / 640), g = v.firstElementChild; g.style.width = Math.round(1240 * k) + 'px'; g.style.height = Math.round(1000 * k) + 'px'; return k; }
+  let panned = false, pan = null; // 电脑上用鼠标拖；手机上用系统自带的滑动
+  $('#view').addEventListener('pointerdown', e => { panned = false; const v = $('#view'); pan = e.pointerType === 'mouse' && v.classList.contains('st') ? [e.clientX, e.clientY, v.scrollLeft, v.scrollTop] : null; });
+  addEventListener('pointermove', e => { if (!pan) return; const dx = e.clientX - pan[0], dy = e.clientY - pan[1]; if (Math.hypot(dx, dy) > 6) panned = true; if (panned) { $('#view').scrollLeft = pan[2] - dx; $('#view').scrollTop = pan[3] - dy; } });
+  addEventListener('pointerup', () => { pan = null; });
   $('#toSt').onclick = () => { sfx.tap(); drawStreet(); };
   const scrollTo_ = (f, smooth) => { const v = $('#view'), g = $('#fl' + Math.min(roofOf(), f)); if (!g) return; const r = g.getBoundingClientRect(), R0 = v.getBoundingClientRect(); v.scrollTo({ top: v.scrollTop + r.top - R0.top - (R0.height - r.height) / 2, behavior: smooth && !calm ? 'smooth' : 'auto' }); };
   function fix() {
@@ -522,12 +539,12 @@
     if (S.news) { const old = S.news; delete S.news; queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.item('BG1')}"><h2>制作台大翻新</h2><p>台子分了种类，还能升级。\n你的进度都在，台子已经按装修进度升好了级。</p><p class="note">1. 把材料拖到制作台上，再点「制作」\n2. 店长升级、接待顾客会送零件，拖到同级的台子上就升级\n3. 材料箱点一下看信息，再点一下才出材料\n4. 配方要正好级别的材料，高级的不能代替\n5. 装修完一层会送快递盲盒</p><button class="btn" data-x>知道了</button>` })); if (old === 1) Q.unshift(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.item('gd')}"><h2>商场添了制作台</h2><p>现在包和鞋都要用材料做。\n你的东西、金币和等级都在，工作台换成了材料台。</p><p class="note">1. 顾客要的包旁边，小图标就是材料\n2. 点工作台出材料，两个一样的合成下一级\n3. 材料拖到制作台上，点「制作」</p><button class="btn" data-x>开工</button>` })); }
     refresh();
   }
-  addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
+  addEventListener('resize', () => { fit(); if ($('#view').classList.contains('st') && $('#view').clientWidth) sizeSt(); }); addEventListener('orientationchange', () => setTimeout(fit, 200));
   let hid = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = 1; save(); } else if (hid) { hid = 0; if (drag) { drag = null; light(-1); sync(true); } back(); } });
   addEventListener('pagehide', save);
   setInterval(() => {
-    if (document.hidden) return; C.regen(S, now()); top();
+    if (document.hidden) return; C.regen(S, now()); top(); cooks();
     if (!cur && !drag && now() - lastAct > 7000 && !document.body.classList.contains('m')) { lastAct = now(); if (S.b[sel] == null) { tipN++; info(); } const h = C.hint(S); if (h) h.forEach(i => anim(i, 'tip')); }
   }, 1000);
 

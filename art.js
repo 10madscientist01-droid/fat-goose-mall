@@ -1,6 +1,6 @@
 // 全部图案都是代码画的 SVG，没有图片素材
 (function (g) {
-  const K = '#5c2433';
+  const K = '#6b3a26';
   const R = (x, y, w, h, f, r = 0, e = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`;
   const C = (x, y, r, f, e = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
   const E = (x, y, a, b, f, e = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`;
@@ -55,7 +55,7 @@
     // ---------- 奶茶 / 金币 ----------
     w1: () => L('M54 30L60 8', '#e8476a', 6) + P('M28 34H72L67 80Q66 86 60 86H40Q34 86 33 80Z', '#f1c9a0') + N(P('M62 34H72L67 80Q66 86 60 86H54Q62 64 62 34Z', '#d8a271') + C(42, 78, 3.6, K) + C(51, 80, 3.6, K) + C(59, 76, 3.6, K) + C(47, 71, 3.6, K)) + R(24, 27, 52, 9, '#fff', 4) + paw(48, 54, 1.3, '#fff'),
     w2: () => L('M55 26L63 4', '#1f9a8e', 7) + P('M22 32H78L71 84Q70 90 64 90H36Q30 90 29 84Z', '#e9b384') + N(P('M66 32H78L71 84Q70 90 64 90H56Q68 64 66 32Z', '#cb8c58') + [[38, 82], [48, 84], [58, 82], [43, 75], [53, 76], [63, 74], [36, 72]].map(([x, y]) => C(x, y, 4, K)).join('')) + P('M22 30Q22 16 50 16Q78 16 78 30Z', '#e8f7f5') + R(18, 28, 64, 8, '#fff', 4) + R(28, 44, 43, 20, '#ff8fa8', 4, 'stroke-width="2.6"') + paw(50, 54, 1.4, '#fff'),
-    w3: () => L('M38 30L30 6', '#e8476a', 6.5) + L('M60 30L68 4', '#1f9a8e', 6.5) + P('M14 32H86L78 84Q77 90 70 90H30Q23 90 22 84Z', '#ff7d97') + N(P('M14 32H86L85 40H15ZM28 40H38L41 90H33ZM47 40H57L56 90H47ZM66 40H76L70 90H61Z', '#fff') + P('M76 40H85L78 84Q77 90 70 90Q76 70 76 40Z', '#5c2433', 'opacity=".16"')) + R(10, 26, 80, 10, '#fff', 5) + C(50, 62, 14, '#fff3c9', 'stroke-width="2.8"') + P('M53 51L43 64H50L47 74L58 60H51Z', gold, 'stroke-width="2.2"'),
+    w3: () => L('M38 30L30 6', '#e8476a', 6.5) + L('M60 30L68 4', '#1f9a8e', 6.5) + P('M14 32H86L78 84Q77 90 70 90H30Q23 90 22 84Z', '#ff7d97') + N(P('M14 32H86L85 40H15ZM28 40H38L41 90H33ZM47 40H57L56 90H47ZM66 40H76L70 90H61Z', '#fff') + P('M76 40H85L78 84Q77 90 70 90Q76 70 76 40Z', '#6b3a26', 'opacity=".16"')) + R(10, 26, 80, 10, '#fff', 5) + C(50, 62, 14, '#fff3c9', 'stroke-width="2.8"') + P('M53 51L43 64H50L47 74L58 60H51Z', gold, 'stroke-width="2.2"'),
     c1: () => C(50, 52, 28, gold) + N(P('M74 37A28 28 0 0 1 30 72Q64 76 74 37Z', goldD)) + C(50, 52, 19, '#ffd96a', 'stroke-width="2.6"') + paw(50, 53, 2.2, '#c97a12') + N(E(38, 36, 6, 3.4, '#fff3c4', 'transform="rotate(-38 38 36)"')),
     c2: () => [76, 65, 54, 43].map((y, i) => P(`M22 ${y}V${y + 8}Q50 ${y + 22} 78 ${y + 8}V${y}Z`, goldD) + E(50 + (i % 2 ? 2 : 0), y, 28, 11, gold)).join('') + paw(52, 44, 1.5, '#c97a12'),
     c3: () => P('M36 30Q28 16 38 18Q50 10 62 18Q72 16 64 30Z', '#e8a05c') + P('M36 30H64Q90 50 84 74Q80 88 50 88Q20 88 16 74Q10 50 36 30Z', '#f2b36d') + N(P('M64 30Q90 50 84 74Q80 88 50 88Q76 70 64 30Z', '#d98c44')) + L('M34 32H66', '#e8476a', 6) + C(50, 62, 14, gold, 'stroke-width="2.8"') + paw(50, 63, 1.7, '#c97a12'),
@@ -63,7 +63,7 @@
 
     // ---------- 工作台 ----------
     gd: () => R(8, 74, 84, 14, '#c98650', 4) + N(R(10, 81, 80, 5, '#a3663a', 2)) + P('M16 74V66H70V44H34Q32 54 22 54Q14 54 14 44V32Q14 22 26 22H76Q88 22 88 34V74Z', '#2aa79b') + N(P('M74 22Q88 22 88 34V74H76Q82 50 74 22Z', '#1b837a')) + C(84, 42, 9, gold) + N(C(84, 42, 3, K)) + L('M22 54V68', '#8fa0b5', 4) + R(40, 12, 16, 11, '#ff5f7e', 3, 'stroke-width="2.8"') + L('M48 12Q30 6 20 22', '#ff5f7e', 2.4) + paw(54, 35, 1.5, '#fff') + P('M12 70Q32 62 46 72L44 78H12Z', '#f2a65a', 'stroke-width="2.8"'),
-    gp: () => P('M14 42L24 12H88L80 42Z', '#b98af0') + N(P('M24 37L31 18H80L74 37Z', '#f6ecff')) + C(54, 27, 6, '#fff1ee', 'stroke-width="2.4"') + R(12, 42, 70, 42, '#9b6bd6', 5) + N(P('M70 42H77Q82 42 82 47V79Q82 84 77 84H60Q72 68 70 42Z', '#7b4cb8')) + R(19, 50, 56, 12, '#b98af0', 3, 'stroke-width="2.6"') + R(19, 66, 56, 12, '#b98af0', 3, 'stroke-width="2.6"') + C(47, 56, 3, gold, 'stroke-width="2"') + C(47, 72, 3, gold, 'stroke-width="2"') + P('M60 44Q66 34 76 40Q88 46 82 62', 'none', 'stroke="#5c2433" stroke-width="7"') + L('M60 44Q66 34 76 40Q88 46 82 62', '#fff1ee', 4.4, 'stroke-dasharray=".1 5.6"'),
+    gp: () => P('M14 42L24 12H88L80 42Z', '#b98af0') + N(P('M24 37L31 18H80L74 37Z', '#f6ecff')) + C(54, 27, 6, '#fff1ee', 'stroke-width="2.4"') + R(12, 42, 70, 42, '#9b6bd6', 5) + N(P('M70 42H77Q82 42 82 47V79Q82 84 77 84H60Q72 68 70 42Z', '#7b4cb8')) + R(19, 50, 56, 12, '#b98af0', 3, 'stroke-width="2.6"') + R(19, 66, 56, 12, '#b98af0', 3, 'stroke-width="2.6"') + C(47, 56, 3, gold, 'stroke-width="2"') + C(47, 72, 3, gold, 'stroke-width="2"') + P('M60 44Q66 34 76 40Q88 46 82 62', 'none', 'stroke="#6b3a26" stroke-width="7"') + L('M60 44Q66 34 76 40Q88 46 82 62', '#fff1ee', 4.4, 'stroke-dasharray=".1 5.6"'),
     gt: () => L('M18 78V20Q18 8 32 8H70Q82 8 82 20V78', K, 8.5) + L('M18 78V20Q18 8 32 8H70Q82 8 82 20V78', gold, 4) + R(28, 50, 46, 26, '#e8476a', 5) + N(R(60, 52, 12, 22, '#c52f53', 3)) + L('M44 50V45H58V50', K, 3) + R(33, 28, 34, 20, '#4cc0c8', 5) + L('M50 28V48', '#fff', 3) + N(R(34, 56, 4, 14, '#ffb3c2', 2)) + R(10, 76, 80, 9, gold, 4) + C(24, 89, 5.5, '#4a3440') + C(76, 89, 5.5, '#4a3440') + L('M24 18L76 18', '#ffe28a', 2),
   };
 
@@ -81,7 +81,7 @@
     l6: () => `<defs><linearGradient id="sn" x1="0" x2="1"><stop offset="0" stop-color="#b5aeb6"/><stop offset=".32" stop-color="#fbf8f5"/><stop offset=".7" stop-color="#f4f0ec"/><stop offset="1" stop-color="#a09aa4"/></linearGradient></defs>` + hide('url(#sn)', 'rgba(150,140,155,.28)', '#e9f7fc', L('M26 40Q32 35 38 40T50 40T62 40T74 40M24 52Q30 47 36 52T48 52T60 52T74 52M24 64Q30 59 36 64T48 64T60 64', '#b9b1b6', 2), '#cfc7cc') + star(82, 18, 9, gold) + star(16, 34, 7, '#fff') + star(74, 58, 6, '#fff'),
 
     m1: () => [[36, 38, 21], [68, 56, 17], [36, 73, 13]].map(([x, y, r]) => C(x, y, r, '#c9853e') + C(x, y - 2, r * .68, '#f0b25c', 'stroke-width="2.6"') + N(E(x - r * .25, y - r * .42, r * .26, r * .14, '#fff0cf'))).join('') + star(74, 24, 7, gold),
-    m2: () => R(40, 8, 20, 12, '#8fa0b5', 2, 'stroke-width="3"') + P('M30 22H70L64 46H36Z', '#b9c7d6') + N(P('M60 22H70L64 46H55Z', '#8fa0b5')) + R(43, 26, 14, 13, '#5f7086', 3, 'stroke-width="2.6"') + P('M42 44H58L64 78Q64 90 50 90Q36 90 36 78Z', '#dbe5ee') + N(P('M54 44H58L64 78Q64 90 50 90Q60 80 54 44Z', '#a9b9ca')) + C(50, 76, 6, '#5c2433', 'stroke="none"') + N(R(40, 50, 4, 16, '#fff', 2)),
+    m2: () => R(40, 8, 20, 12, '#8fa0b5', 2, 'stroke-width="3"') + P('M30 22H70L64 46H36Z', '#b9c7d6') + N(P('M60 22H70L64 46H55Z', '#8fa0b5')) + R(43, 26, 14, 13, '#5f7086', 3, 'stroke-width="2.6"') + P('M42 44H58L64 78Q64 90 50 90Q36 90 36 78Z', '#dbe5ee') + N(P('M54 44H58L64 78Q64 90 50 90Q60 80 54 44Z', '#a9b9ca')) + C(50, 76, 6, '#6b3a26', 'stroke="none"') + N(R(40, 50, 4, 16, '#fff', 2)),
     m3: I.p3,
     m4: () => R(16, 22, 68, 44, gold, 9) + N(R(16, 56, 68, 10, goldD, 5)) + R(30, 34, 40, 20, '#fff0c9', 8, 'stroke-width="3"') + R(43, 28, 14, 46, '#ffe28a', 6) + N(R(52, 32, 4, 38, goldD, 2)) + R(34, 70, 32, 12, '#ffd96a', 6) + [[24, 30], [76, 30], [24, 58], [76, 58]].map(([x, y]) => C(x, y, 2.6, '#fff3c4', 'stroke-width="1.8"')).join(''),
     m5: () => P('M50 14Q70 14 72 32Q73 42 82 50Q92 64 80 76Q68 88 50 88Q32 88 20 76Q8 64 18 50Q27 42 28 32Q30 14 50 14Z', gold) + N(P('M62 17Q71 22 72 32Q73 42 82 50Q92 64 80 76Q68 88 50 88Q76 74 68 50Q62 36 62 17Z', goldD) + E(38, 28, 5, 8, '#fff3c4', 'transform="rotate(24 38 28)"') + C(42, 38, 3.4, K) + C(60, 38, 3.4, K)) + P('M40 48Q50 42 61 48Q60 58 50.5 58Q41 58 40 48Z', '#fff0c9', 'stroke-width="2.6"') + R(40, 68, 21, 9, '#fff0c9', 4, 'stroke-width="2.6"'),
@@ -156,7 +156,7 @@
     ...Object.fromEntries(['S', 'G', 'T', 'H', 'N'].flatMap(t => [0, 1, 2].map(n => ['B' + t + n, () => desk(t, n)]))),
     // 钻石小铺
     dia: () => P('M50 88L12 44L28 18H72L88 44Z', '#c79bff') + N(P('M72 18L88 44L50 88L66 44Z', '#9a66e6') + P('M28 18H48L34 44H12Z', '#f1e4ff') + P('M34 44H50V80Z', '#dfc5ff')) + L('M12 44H88M28 18L34 44L50 88L66 44L72 18M34 44L50 18L66 44', '#6f44ad', 2.4) + star(82, 18, 8, '#fff'),
-    knife: () => `<g transform="rotate(-38 50 50)">` + P('M4 42L26 38V62H14Z', '#dbe5ee') + L('M14 40V61M20 39V62', '#8fa0b5', 2) + R(24, 36, 68, 28, '#ff9a4a', 9) + N(R(28, 54, 60, 7, '#e07a28', 3)) + R(40, 43, 22, 9, '#5c2433', 4, 'stroke="none"') + R(46, 40, 10, 15, gold, 3, 'stroke-width="2.6"') + '</g>',
+    knife: () => `<g transform="rotate(-38 50 50)">` + P('M4 42L26 38V62H14Z', '#dbe5ee') + L('M14 40V61M20 39V62', '#8fa0b5', 2) + R(24, 36, 68, 28, '#ff9a4a', 9) + N(R(28, 54, 60, 7, '#e07a28', 3)) + R(40, 43, 22, 9, '#6b3a26', 4, 'stroke="none"') + R(46, 40, 10, 15, gold, 3, 'stroke-width="2.6"') + '</g>',
     bell: () => R(16, 74, 68, 12, '#8a4a2c', 5) + P('M20 74Q20 34 50 34Q80 34 80 74Z', gold) + N(P('M66 39Q80 48 80 74H62Q72 56 66 39Z', goldD) + E(36, 52, 4, 9, '#fff3c4', 'transform="rotate(24 36 52)"')) + R(46, 24, 8, 12, goldD, 2, 'stroke-width="2.8"') + C(50, 20, 7, gold) + L('M14 30L22 38M86 30L78 38M8 50H16M92 50H84', '#e8476a', 4),
     basket: () => L('M22 46Q22 12 50 12Q78 12 78 46', '#b4743a', 6) + C(36, 42, 12, '#ff9fc2') + P('M46 46L52 24L70 30L66 50Z', '#d98a4e') + C(68, 44, 9, gold) + P('M10 46H90L80 84Q79 88 74 88H26Q21 88 20 84Z', '#f5cf7f') + N(P('M78 46H90L80 84Q79 88 74 88H60Q76 70 78 46Z', '#dfab50')) + L('M16 58H84M20 71H80M36 48V86M50 48V86M64 48V86', '#c48f3b', 2.4) + R(6, 41, 88, 10, '#fff0c9', 5),
     gq: () => R(10, 72, 80, 15, '#8fa0b5', 5) + R(20, 40, 56, 34, '#ff9a4a', 7) + N(P('M64 40H69Q76 40 76 47V67Q76 74 69 74H56Q68 62 64 40Z', '#e07a28')) + P('M28 12H60L52 34H36Z', '#dff4fb') + N(C(38, 22, 3.6, '#ff7d97') + C(46, 18, 3.6, '#ffd84f') + C(50, 25, 3.6, '#4cc0c8') + C(43, 29, 3.4, '#b98af0')) + R(36, 33, 16, 9, '#8fa0b5', 2, 'stroke-width="3"') + C(34, 57, 7, '#fff4dc', 'stroke-width="2.8"') + L('M34 57L38 53', K, 2.6) + R(48, 52, 18, 10, '#7fd98f', 3, 'stroke-width="2.6"') + R(76, 50, 14, 10, '#8fa0b5', 2, 'stroke-width="3"') + E(84, 70, 7, 6, '#ff9fc2', 'stroke-width="2.8"') + paw(50, 80, .9, '#e6eef8'),
@@ -166,8 +166,10 @@
   // 未开封的纸箱，hp 越高胶带越多
   I.x = hp => {
     const [a, b, c] = [['#e8b27c', '#cf9056', '#f3c898'], ['#dba06a', '#bd7c46', '#e9b988'], ['#c98a5a', '#a46a3c', '#daa274']][hp - 1];
-    return R(10, 26, 80, 60, a, 5) + N(P('M76 26H85Q90 26 90 31V81Q90 86 85 86H66Q80 70 76 26Z', b)) + P('M10 40L18 18H82L90 40Z', c) + R(42, 18, 16, 34, '#fff0c9', 0, 'stroke-width="2.4"')
-      + (hp > 1 ? `<g stroke-width="2.4">` + P('M10 62H90V72H10Z', '#ff9fb2') + '</g>' : '') + (hp > 2 ? P('M22 40H32V86H22ZM68 40H78V86H68Z', '#ff9fb2', 'stroke-width="2.4"') : '') + paw(50, 66, hp > 1 ? 0 : 2, b);
+    const t = '#ff9fb2'; // 斜着从上往下看的纸箱：顶、左、右三面
+    return P('M9 34L52 53V91L11 72Z', a) + P('M52 53L92 33L90 70L52 91Z', b) + P('M50 13L92 33L52 53L9 34Z', c) + P('M26 25L36 20L77 40.5L67 45.5Z', '#fff0c9', 'stroke-width="2.2"') + P('M67 45.5L77 40.5V53L67 58Z', '#fff0c9', 'stroke-width="2.2"')
+      + (hp > 1 ? `<g stroke-width="2.4">` + P('M10 51L52 70.5V80L10.6 60.5Z', t) + P('M52 70.5L91 50.5L90.5 60L52 80Z', '#f0869d') + '</g>' : `<g data-k="print" transform="matrix(1 .45 0 1 0 -14)">` + paw(31, 67, 1.7, b) + '</g>')
+      + (hp > 2 ? `<g stroke-width="2.4">` + P('M64 19.6L74 24.4L31 43.8L21 39.3Z', t) + P('M21 39.3L31 43.8V81.4L21.6 77Z', t) + '</g>' : '');
   };
 
   // ---------- 肥鹅 ----------
@@ -232,8 +234,14 @@
     }[t]();
     return one + top + (top ? paw(50, 81, 1, n ? '#fffaf4' : '#f3c596') : '') + (n === 1 ? star(14, 14, 11, '#ffe28a') : n === 2 ? P('M4 24L2 6L11 13L18 2L25 13L34 6L32 24Z', gold, 'stroke-width="3"') + N(C(18, 18, 2.6, '#e8476a')) : '');
   }
-  const put = (k, x, y, s) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 100 100">${wrap(I[k](), 4)}</svg>`;
-  const gz = (id, x, y, s, cls = '', mood) => `<g class="${cls}"><svg x="${x}" y="${y}" width="${s}" height="${s * 148 / 132}" viewBox="${GB}" overflow="visible">${goose(id, mood)}</svg></g>`;
+  const put = (k, x, y, s) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 100 100"><!--p ${k}-->${wrap(I[k](), 4)}<!--/p--></svg>`;
+  const gz = (id, x, y, s, cls = '', mood) => `<g class="${cls}"><svg x="${x}" y="${y}" width="${s}" height="${s * 148 / 132}" viewBox="${GB}" overflow="visible"><use href="#G_${id}_${mood || ''}"/></svg></g>`;
+  // 布景拼好以后：货品标记换成手绘图，用到的图只放一份在 <defs> 里
+  function pics(s) {
+    for (let t; t = s.replace(/<!--p (\w+)-->(?:(?!<!--p )[\s\S])*?<!--\/p-->/g, '<use href="#P_$1"/>'), t !== s;) s = t;
+    const D = new Set([...s.matchAll(/href="#([GP]_\w+)"/g)].map(m => m[1]));
+    return '<defs>' + [...D].map(k => { const [t, id, mood] = k.split('_'); return t === 'P' ? `<image id="${k}" width="100" height="100" href="${g.GA.item(id)}"/>` : `<image id="${k}" x="-13" y="-14" width="146" height="148" href="${g.GA.gooseUri(id, mood)}"/>`; }).join('') + '</defs>' + s;
+  }
   const W = 400, FH = 214;
   const bulbs = (x0, x1, y, n, sag, cs) => { let o = L(`M${x0} ${y}Q${(x0 + x1) / 2} ${y + sag * 2} ${x1} ${y}`, K, 2); for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, yy = y + 4 * sag * t * (1 - t); o += C(x, yy + 4, 4, cs[i % cs.length], 'stroke-width="1.6"'); } return o; };
   const plant = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">` + P('M0 -22Q-26 -30 -20 -54Q-4 -48 0 -22Q-8 -60 4 -70Q14 -52 2 -22Q14 -50 26 -48Q24 -28 0 -22Z', '#3fb27f') + P('M-14 -24H14L10 0H-10Z', '#fff4ea') + '</g>';
@@ -272,7 +280,7 @@
       () => L('M292 96L262 182M292 96L322 182', '#e8476a', 7) + `<g class="wheel">` + `<circle cx="292" cy="96" r="66" fill="none" stroke="${K}" stroke-width="9"/><circle cx="292" cy="96" r="66" fill="none" stroke="#fff4ea" stroke-width="4.4"/>` + [0, 45, 90, 135].map(a => `<path d="M226 96H358" stroke="#fff4ea" stroke-width="3" transform="rotate(${a} 292 96)"/>`).join('') + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, x = 292 + 66 * Math.cos(a), y = 96 + 66 * Math.sin(a); return `<g class="cab" style="transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px">` + P(`M${(x - 11).toFixed(1)} ${y.toFixed(1)}H${(x + 11).toFixed(1)}Q${(x + 10).toFixed(1)} ${(y + 18).toFixed(1)} ${x.toFixed(1)} ${(y + 18).toFixed(1)}Q${(x - 10).toFixed(1)} ${(y + 18).toFixed(1)} ${(x - 11).toFixed(1)} ${y.toFixed(1)}Z`, ['#ff6f91', '#ffd84f', '#4cc0c8', '#b98af0'][i % 4], 'stroke-width="2.6"') + '</g>'; }).join('') + '</g>' + C(292, 96, 9, gold) + paw(292, 97, 1, K),
     ],
   ];
-  const planks = t => N(R(0, 0, W, 200, '#5c2433', 0, 'opacity=".38"')) + `<g transform="rotate(-5 200 100)">` + R(-10, 60, 420, 22, '#c98650', 3) + '</g>' + `<g transform="rotate(4 200 110)">` + R(-10, 112, 420, 22, '#b87442', 3) + '</g>' + R(140, 72, 120, 52, '#fff4ea', 8) + T(200, 97, 18, '#5c2433', '待开业') + T(200, 115, 12, '#a0606e', t);
+  const planks = t => N(R(0, 0, W, 200, '#6b3a26', 0, 'opacity=".38"')) + `<g transform="rotate(-5 200 100)">` + R(-10, 60, 420, 22, '#c98650', 3) + '</g>' + `<g transform="rotate(4 200 110)">` + R(-10, 112, 420, 22, '#b87442', 3) + '</g>' + R(140, 72, 120, 52, '#fff4ea', 8) + T(200, 97, 18, '#6b3a26', '待开业') + T(200, 115, 12, '#a0606e', t);
 
   // 每栋楼的画法；第 2 栋起由 mall2.js 等文件填进来
   const MART = [{ F, roofOrder: [3, 0, 1, 2], night: t => t >= 19, sky: '#9fdcf0', dark: '#51407f', trim: '#fff4ea', trimD: '#e7c7b9',
@@ -292,7 +300,7 @@
       if (roof) {
         if (!k) s += R(0, 176, W, 24, '#a8938f') + (open ? L('M40 176L52 160M180 176L170 164M300 176L316 158', '#79645f', 4) + R(330, 146, 34, 30, '#b9a6a4', 3) : '');
         else s += M.roofOrder.filter(i => i < k).map(part).join('');
-        if (!open) s += R(140, 120, 120, 52, '#fff4ea', 8) + T(200, 145, 18, '#5c2433', '待开业') + T(200, 163, 12, '#a0606e', G.floors[f].name) + L('M160 172V178M240 172V178', K, 6);
+        if (!open) s += R(140, 120, 120, 52, '#fff4ea', 8) + T(200, 145, 18, '#6b3a26', '待开业') + T(200, 163, 12, '#a0606e', G.floors[f].name) + L('M160 172V178M240 172V178', K, 6);
       } else {
         if (!k) s += dusty();
         for (let i = 0; i < k; i++) s += part(i);
@@ -303,57 +311,51 @@
     }
     const g0 = base + n * FH;
     o += R(0, g0, W, 74, '#8f8794', 0, 'stroke="none"') + N(R(0, g0, W, 16, '#d8cfd6') + [0, 1, 2, 3, 4].map(i => R(20 + i * 84, g0 + 42, 44, 6, '#fff')).join(''));
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${G.name}剖面图">${wrap(o, 3)}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${G.name}剖面图">${wrap(pics(o), 3)}</svg>`;
   }
 
-  // ================= 商业街 =================
-  const SW = 290, GY = 470; // 每栋楼占的宽度、地面高度
-  const win = (x, y, w, h, on) => R(x, y, w, h, on ? '#ffe9a0' : '#7d7192', 4, 'stroke-width="2.6"') + (on ? N(P(`M${x + 3} ${y + 3}H${x + w * .5}L${x + 3} ${y + h * .7}Z`, '#fff7d6')) : N(P(`M${x + 3} ${y + 3}H${x + w * .4}L${x + 3} ${y + h * .5}Z`, '#978cab')));
-  const door = (x, c) => R(x - 30, GY - 66, 60, 66, '#fff4ea', 4) + R(x - 24, GY - 60, 23, 60, c, 2, 'stroke-width="2.6"') + R(x + 1, GY - 60, 23, 60, c, 2, 'stroke-width="2.6"') + L(`M${x - 6} ${GY - 34}V${GY - 22}M${x + 6} ${GY - 34}V${GY - 22}`, gold, 3);
-  const awning = (x, w, y, a, b) => [...Array(w / 20)].map((_, i) => P(`M${x + i * 20} ${y}H${x + i * 20 + 20}V${y + 16}Q${x + i * 20 + 10} ${y + 27} ${x + i * 20} ${y + 16}Z`, i % 2 ? b : a, 'stroke-width="2.4"')).join('');
-  const FRONT = [
-    fl => { // 肥鹅购物广场：粉色五层
-      let s = R(28, 196, 234, GY - 196, '#ffa9b8', 6) + N(R(236, 198, 24, GY - 200, '#f28ba0') + R(30, 196, 230, 5, '#ffd0d9'));
-      for (let f = 1; f < 4; f++) { const y = GY - 84 - f * 54; s += R(22, y + 46, 246, 8, '#fff4ea', 3, 'stroke-width="2.4"') + [0, 1, 2, 3].map(i => win(44 + i * 54, y + 6, 38, 36, f < fl)).join(''); }
-      s += win(42, GY - 64, 56, 48, fl > 0) + win(192, GY - 64, 56, 48, fl > 0) + (fl > 0 ? put('d9', 54, GY - 54, 32) + put('p6', 204, GY - 54, 32) : '') + door(145, fl > 0 ? '#7fd0ea' : '#7d7192') + awning(35, 220, GY - 88, '#e8476a', '#fff');
-      s += (fl > 4 ? `<g transform="translate(0 -4)">` + plant(54, 196, .7) + plant(236, 196, .7) + `<g class="w2">` + `<circle cx="200" cy="148" r="38" fill="none" stroke-width="7"/><circle cx="200" cy="148" r="38" fill="none" stroke="#fff4ea" stroke-width="3"/>` + [0, 45, 90, 135].map(a => `<path d="M162 148H238" stroke="#fff4ea" stroke-width="2.4" transform="rotate(${a} 200 148)"/>`).join('') + [0, 1, 2, 3, 4, 5, 6, 7].map(i => C((200 + 38 * Math.cos(i * Math.PI / 4)).toFixed(1), (148 + 38 * Math.sin(i * Math.PI / 4)).toFixed(1), 6, ['#ff6f91', '#ffd84f', '#4cc0c8', '#b98af0'][i % 4], 'stroke-width="2"')).join('') + '</g></g>' : '');
-      s += gz('plain', 84, 118, 62, 'bob', 'happy') + R(44, 178, 202, 40, '#e8476a', 12) + R(51, 185, 188, 26, '#fff4ea', 7, 'stroke-width="2"') + T(145, 206, 22, '#e8476a', '肥鹅购物广场');
-      return s;
-    },
-    fl => { // 鹅步天街：圆角三层，楼顶一只大高跟鞋
-      let s = P(`M28 ${GY}V296Q28 250 74 250H216Q262 250 262 296V${GY}Z`, '#8fa2ef') + N(P(`M236 256Q260 266 260 296V${GY}H232V270Z`, '#6f84dc'));
-      for (let f = 1; f < 3; f++) { const y = GY - 88 - f * 58; s += [0, 1, 2].map(i => P(`M${46 + i * 70} ${y + 50}V${y + 22}Q${46 + i * 70} ${y + 4} ${75 + i * 70 - 4} ${y + 4}Q${100 + i * 70} ${y + 4} ${100 + i * 70} ${y + 22}V${y + 50}Z`, f < fl ? '#ffe9a0' : '#665f8a', 'stroke-width="2.6"')).join('') + R(22, y + 50, 246, 7, '#f4f2ff', 3, 'stroke-width="2.4"'); }
-      s += win(42, GY - 64, 56, 48, fl > 0) + win(192, GY - 64, 56, 48, fl > 0) + (fl > 0 ? put('h7', 54, GY - 54, 32) + put('s7', 204, GY - 54, 32) : '') + door(145, fl > 0 ? '#c9f3ff' : '#665f8a') + awning(35, 220, GY - 88, '#5b6fd6', '#f4f2ff');
-      s += `<svg x="84" y="112" width="122" height="122" viewBox="0 0 100 100">${I.h7 ? `<g stroke-width="3.4">${I.h9()}</g>` : ''}</svg>` + R(62, 222, 166, 40, '#5b6fd6', 20) + R(69, 229, 152, 26, '#f4f2ff', 13, 'stroke-width="2"') + T(145, 250, 22, '#5b6fd6', '鹅步天街');
-      return s;
-    },
-  ];
-  const SHADE = [ // 还没做的楼：香水瓶、钟楼、宫殿
-    P(`M58 ${GY}V262Q58 232 92 232H198Q232 232 232 262V${GY}Z`) + R(118, 198, 54, 36) + R(104, 156, 82, 44, '', 8),
-    P(`M46 ${GY}V312H96V190L145 112L194 190V312H244V${GY}Z`) + C(145, 214, 26, '#e6ecfa', 'stroke="none"') + L('M145 214V198M145 214L156 220', '#8f9fc9', 4),
-    P(`M30 ${GY}V290H70V262Q70 226 100 214V196L103 186L106 196V214Q120 220 126 232Q128 176 145 160V138L148 126L151 138V160Q166 176 168 232Q172 220 186 214V196L189 186L192 196V214Q222 226 222 262V290H262V${GY}Z`),
-  ];
-  const signpost = (t1, t2) => L(`M145 ${GY - 92}V${GY}`, K, 9) + R(62, GY - 152, 166, 64, '#fff4ea', 10) + T(145, GY - 122, 20, K, t1) + T(145, GY - 101, 14, '#a0606e', t2);
-  // info: [{open, floors, name, note}]，没开的楼 open=false；最后几栋是 soon
-  function street(info) {
-    const total = info.length * SW + 30, H = 600;
-    let o = R(0, 0, total, H, '#a9e0f2', 0, 'stroke="none"') + N(C(250, 62, 30, '#ffe28a') + [...Array(Math.ceil(total / 260))].map((_, i) => E(60 + i * 260, 84 + i % 2 * 34, 46, 14, '#fff') + E(46 + i * 260, 73 + i % 2 * 34, 22, 14, '#fff') + E(76 + i * 260, 68 + i % 2 * 34, 24, 18, '#fff')).join('')
-      + [...Array(Math.ceil(total / 70))].map((_, i) => R(i * 70, 300 - (i * 53) % 90, 62, 200, '#8fcbe4', 4)).join(''));
-    o += N(R(0, GY - 2, total, 46, '#f3dcd0') + [...Array(Math.ceil(total / 44))].map((_, i) => R(i * 44, GY, 2, 40, '#dfc0b2')).join('') + R(0, GY + 40, total, 8, '#c9a99c') + R(0, GY + 48, total, 100, '#8f8794') + [...Array(Math.ceil(total / 84))].map((_, i) => R(i * 84 + 14, GY + 90, 46, 7, '#fff')).join(''));
-    info.forEach((b, i) => {
-      let s;
-      if (b.soon) s = `<g fill="#8f9fc9" stroke="#7485b5" stroke-width="3">${SHADE[b.soon - 1].replace(/fill="(none|)"/g, 'fill="#8f9fc9"')}</g>` + signpost(b.name, b.note);
-      else if (b.open) s = FRONT[i](b.floors);
-      else s = `<g opacity=".42">${FRONT[i](0)}</g>` + `<g transform="rotate(-4 145 330)">` + R(14, 322, 262, 16, '#c98650', 3) + '</g>' + R(40, 300, 8, GY - 300, '#e0951b') + R(242, 300, 8, GY - 300, '#e0951b') + signpost(b.name, b.note);
-      o += `<g class="bd" data-b="${i}" role="button" tabindex="0" aria-label="${b.name}" transform="translate(${i * SW + 15} 0)">${s}<rect x="10" y="100" width="270" height="400" fill="transparent" stroke="none"/></g>`;
-    });
-    const lamp = x => L(`M${x} ${GY + 34}V${GY - 92}`, K, 8) + L(`M${x} ${GY + 34}V${GY - 92}`, '#5a6f8c', 3.4) + C(x, GY - 102, 12, '#fff3b0') + R(x - 7, GY - 94, 14, 6, '#5a6f8c', 2, 'stroke-width="2"');
-    info.forEach((b, i) => { o += lamp(i * SW + 15); });
-    const opened = info.filter(b => b.open).length;
-    o += gz('lady', 40, GY - 8, 46, 'stroll', 'happy') + gz('buyer', 214, GY - 4, 44, 'stroll b') + (opened > 1 ? gz('cinder', SW + 60, GY - 8, 46, 'stroll', 'happy') + gz('runner', SW + 210, GY - 4, 46, 'stroll b', 'happy') : '') + (opened > 2 ? gz('model', SW * 2 + 50, GY - 8, 48, 'stroll', 'happy') + gz('skier', SW * 2 + 214, GY - 4, 46, 'stroll b') : '');
-    // 路上一只开敞篷车的鹅
-    o += `<g class="car">` + gz('boss', 46, GY + 34, 42) + P(`M6 ${GY + 100}V${GY + 82}Q8 ${GY + 72} 24 ${GY + 72}H96L112 ${GY + 80}Q134 ${GY + 82} 134 ${GY + 100}Z`, '#e8476a') + N(R(10, GY + 92, 122, 6, '#c52f53')) + C(34, GY + 102, 11, '#3a2c3c') + C(108, GY + 102, 11, '#3a2c3c') + N(C(34, GY + 102, 4.4, '#fff4ea') + C(108, GY + 102, 4.4, '#fff4ea')) + C(130, GY + 86, 4, '#fff3b0', 'stroke-width="2"') + '</g>';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${H}" role="img" aria-label="商业街">${wrap(o, 3)}</svg>`;
+  // ================= 商业街：从天上斜着看的街区 =================
+  // 图在 art3d.js 的 A.town 里（_art3d/town.js 画的）。x 往右下、y 往左下、z 往上；每块地隔 300，路在两块地中间
+  const LOT = [[1, 1], [1, 0], [0, 1], [0, 0], [2, 1], [1, 2]]; // 第几栋楼在哪块地；还没做的楼排在后面
+  const FLOORS = [[67, 105, 143, 181, 999], [71, 140, 999], [67, 105, 143, 181, 999]]; // 每装修完一层，装修好的样子露到多高
+  const SIGN = [[-74, 88, 186, 148, 33, '#e8476a'], [-66, 88, 88, 132, 31, '#5568c8'], [-66, 94, 157, 132, 32, '#8a4f24']]; // 招牌：位置、宽高、字色
+  // info: [{open, full, floors, name, note}]；at 是自己现在在哪栋
+  function street(info, at) {
+    const p = (x, y, z = 0) => [x - y, (x + y) / 2 - z], used = new Set(), lot = (i, j) => LOT.findIndex(q => q[0] === i && q[1] === j);
+    const pic = (k, x, y, b = [-75, -112, 150], e = '') => { used.add(k); const [X, Y] = p(x, y); return `<use href="#T_${k}" transform="translate(${X + b[0]} ${Y + b[1]})"${e}/>`; }, BOX = [-215, -312, 430];
+    const gs = (id, x, y, d, t, mood = 'happy') => { const [X, Y] = p(x, y); return `<g class="tw" style="--d:${d}px;animation-duration:${t}s">${gz(id, X - 30, Y - 64, 60, '', mood)}</g>`; };
+    const pill = (X, Y, t, c, bg, k = '') => { const w = [...t].reduce((a, x) => a + (x.charCodeAt(0) > 255 ? 18 : 10.5), 26); return R(X - w / 2, Y - 16, w, 32, bg, 16, 'stroke-width="3"') + T(X, Y + 6.5, 18, c, t) + k; };
+    const building = (b, n) => {
+      const [i, j] = LOT[n], x = i * 300, y = j * 300; let s = '';
+      if (b.soon) s = pic('s' + (n - 2), x, y, BOX);
+      else {
+        const z = FLOORS[n][b.floors - 1] || 0, [X, Y] = p(x, y);
+        s = pic(n + 'a', x, y, BOX);
+        if (z) s = z > 900 ? pic(n + 'b', x, y, BOX) : s + `<g clip-path="url(#tc${n})">` + pic(n + 'b', x, y, BOX) + `</g><clipPath id="tc${n}"><path d="M${X - 215} ${Y - z - 22}L${X} ${Y + 86 - z}L${X + 215} ${Y - z - 22}V${Y + 130}H${X - 215}Z"/></clipPath>`;
+        const [sx, sy, sz, w, h, c] = SIGN[n], [SX, SY] = p(x + sx, y + sy, sz), fs = Math.min(21, (w - 22) / [...b.name].length);
+        s += `<g transform="matrix(1 .5 0 1 ${SX} ${SY})">${T(w / 2, h / 2 + fs * .36, fs, c, b.name)}</g>`;
+      }
+      const [X, Y] = p(x, y);
+      return `<g class="bd" data-b="${n}" role="button" tabindex="0" aria-label="${b.name}">${s}<path d="M${X - 200} ${Y}V${Y - 130}L${X} ${Y - 250}L${X + 200} ${Y - 130}V${Y}L${X} ${Y + 104}Z" fill="transparent" stroke="none"/></g>`;
+    };
+    const TREES = [[[-62, -58, 'tree'], [48, -66, 'tree2'], [-56, 52, 'tree2'], [66, 58, 'tree']], [[-70, -30, 'tree2'], [20, -70, 'tree'], [72, 20, 'tree'], [-20, 68, 'tree2']]];
+    const open = info.filter(b => b.open).length;
+    let o = `<image x="-620" y="-260" width="1240" height="1000" href="${g.GA.town.ground}"/>`;
+    for (let j = -1; j < 4; j++) {
+      for (let i = -1; i < 4; i++) {
+        const x = i * 300, y = j * 300, n = lot(i, j), q = p(x, y); if (Math.abs(q[0]) > 760 || q[1] > 900 || q[1] < -330) continue;
+        if (n >= 0) { o += pic('lamp', x + 112, y - 112) + building(info[n], n) + pic('lamp', x - 112, y + 112); if (n === at) { const [X, Y] = p(x + 122, y + 66); o += gz('keeper', X - 38, Y - 80, 76, 'bob', 'happy'); } continue; }
+        const mid = i === 2 && j === 2 ? 'fount' : i === 2 && !j || !i && j === 2 ? 'stall' : '', L4 = TREES[Math.abs(i * 2 + j) % 2];
+        o += L4.slice(0, 2).map(t => pic(t[2], x + t[0], y + t[1])).join('') + (mid ? pic(mid, x, y) : '') + (mid === 'fount' ? [] : L4.slice(2)).map(t => pic(t[2], x + t[0], y + t[1])).join('');
+      }
+      // 这一排前面的人行道和马路
+      if (j === 0) o += gs('cinder', 210, 118, 190, 17) + (open > 1 ? gs('runner', 400, 122, -150, 13) : '') + (open > 2 ? gs('skier', 60, 120, 120, 15) : '') + `<g class="car">${pic('car', -560, 168)}</g>` + pic('van', 380, 130);
+      if (j === 1) o += gs('lady', 200, 420, 180, 18) + gs('buyer', 390, 424, -130, 12, '') + (open > 2 ? gs('model', -90, 420, 170, 16) + gs('student', 90, 424, -150, 14) : '') + `<g class="car c2">${pic('van', -260, 468)}</g>`;
+      if (j === 2) o += gs('granny', 530, 714, 130, 20);
+    }
+    info.forEach((b, n) => { const [X, Y] = p(LOT[n][0] * 300, LOT[n][1] * 300); if (!b.full) o += `<g pointer-events="none">${b.open ? pill(X, Y + 112, b.note, K, '#fff4ea') : pill(X, Y + (b.soon ? -52 : 82), b.name, '#fff', b.soon ? '#8496b8' : '#e8476a') + pill(X, Y + (b.soon ? -22 : 112), b.note, K, '#fff4ea')}</g>`; });
+    const U = g.GA.town, size = k => /^\d|^s\d/.test(k) ? 430 : 150;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-620 -260 1240 1000" role="img" aria-label="商业街">${wrap(pics(`<defs>${[...used].map(k => `<image id="T_${k}" width="${size(k)}" height="${size(k)}" href="${U[k]}"/>`).join('')}</defs>` + o), 3)}</svg>`;
   }
 
   // ---------- 界面小图标 ----------
@@ -368,7 +370,7 @@
   const icon = k => `<svg class="ic" viewBox="0 0 100 100" aria-hidden="true">${ui[k]}</svg>`;
 
   const skinUri = (id, mood) => { const me = g.GA.me; g.GA.me = null; const u = gooseUri(id, mood); g.GA.me = me; return u; }; // 看某个形象本来的样子
-  g.GA = { item, gooseUri, skinUri, me: null, gooseSvg, mall, street, SW, icon, FH, names: I,
-    kit: { K, R, C, E, P, L, N, T, star, gem, paw, gold, goldD, I, Acc, cloth, put, gz, bulbs, plant, MART, W, DESK, desk, FRONT, win, door, awning, GY } };
+  g.GA = { item, gooseUri, skinUri, me: null, gooseSvg, mall, street, LOT, icon, FH, names: I,
+    kit: { K, R, C, E, P, L, N, T, star, gem, paw, gold, goldD, I, Acc, cloth, put, gz, bulbs, plant, MART, W, DESK, desk } };
   if (typeof module !== 'undefined') module.exports = g.GA;
 })(typeof window !== 'undefined' ? window : globalThis);
