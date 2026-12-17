@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>肥鹅购物广场</title>
-<meta name="claude:search" content="肥鹅购物广场：手机上玩的中文二合小游戏（merge-2）。点工作台出材料，拖动合成各种包包，交给排队的肥鹅顾客赚金币，把一栋旧楼从大堂装修到天台。粉红色商场画风，手绘感矢量图，竖屏，免安装。">
+<meta name="claude:search" content="肥鹅购物广场：手机上玩的中文二合小游戏（merge-2）。点工作台出材料，拖动合成各种包包，交给排队的肥鹅顾客赚金币，把旧楼从大堂装修到天台，再买下商业街上的下一栋。粉红色商场画风，手绘感矢量图，竖屏，免安装。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{color-scheme:light;--k:#5c2433;--pink:#e8476a;--gold:#ffc83d;--paper:#fff4ea;--c:52px;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light;--k:#5c2433;--pink:#e8476a;--pd:#a82447;--bg:#ffc9c4;--sh:#d98b86;--fr:#b5375a;--frd:#8f2a48;--c1:#fff1e4;--c2:#ffe3d6;--gold:#ffc83d;--paper:#fff4ea;--c:52px;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
 body{background:#c52f53;color:var(--k);font:15px/1.45 "ZCOOL KuaiLe","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
@@ -24,18 +24,20 @@ img{display:block;pointer-events:none;-webkit-user-drag:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2aa79b;outline-offset:2px}
 .ic{width:1.5em;height:1.5em;flex:none;display:block}
-#app{position:absolute;inset:0;max-width:520px;margin:auto;display:flex;flex-direction:column;background:#ffc9c4;overflow:hidden}
+#app{position:absolute;inset:0;max-width:520px;margin:auto;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+/* 每栋楼一套颜色 */
+[data-mall="1"]{--pink:#5b6fd6;--pd:#3c4da8;--bg:#cfd8ff;--sh:#97a5e2;--fr:#4c5fc4;--frd:#37479c;--c1:#f7f8ff;--c2:#e3e8ff}
 
 /* 顶栏 */
 header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top) + 7px) 10px 7px;background:var(--pink);position:relative;z-index:5}
-.pill{height:32px;display:flex;align-items:center;gap:3px;background:#a82447;color:#fff;border-radius:16px;padding:0 10px 0 2px;font-size:16px;font-variant-numeric:tabular-nums;flex:1}
+.pill{height:32px;display:flex;align-items:center;gap:3px;background:var(--pd);color:#fff;border-radius:16px;padding:0 10px 0 2px;font-size:16px;font-variant-numeric:tabular-nums;flex:1}
 .pill .ic{width:30px;height:30px;margin-left:-1px}
 .pill small{font-size:13px;color:#ffd0d9;margin-left:2px}
-#lv{flex:none;width:42px;height:42px;margin:-4px 0;border-radius:50%;background:conic-gradient(var(--gold) var(--x,0%),#a82447 0);display:grid;place-items:center}
+#lv{flex:none;width:42px;height:42px;margin:-4px 0;border-radius:50%;background:conic-gradient(var(--gold) var(--x,0%),var(--pd) 0);display:grid;place-items:center}
 #lv b{width:32px;height:32px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font-size:17px;font-weight:400}
 #tea{flex:none;width:40px;height:40px;margin:-4px 0;border-radius:12px;background:#ffd9df;position:relative}
 #tea img{width:36px;height:36px;margin:2px auto}
-#tea.wait{background:#c23a5b}#tea.wait img{opacity:.4}
+#tea.wait{background:var(--pd)}#tea.wait img{opacity:.4}
 #tea span{position:absolute;right:-5px;bottom:-5px;font-size:13px;line-height:18px;min-width:20px;padding:0 4px;border-radius:9px;background:#1c8a5c;color:#fff;text-align:center}
 #tea.wait span{background:var(--k)}
 #menu{flex:none;width:40px;height:40px;margin:-4px 0;display:grid;place-items:center}#menu .ic{width:26px;height:26px}
@@ -47,7 +49,7 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 .od{position:relative;height:118px;text-align:center}
 .od .g{position:absolute;left:50%;top:0;width:76px;height:86px;margin-left:-38px}
 .od .g img{width:100%;height:100%;transform-origin:50% 90%;animation:breathe 3s ease-in-out infinite}
-.od .desk{position:absolute;inset:auto 0 0;height:52px;background:#fffaf4;border:2.5px solid var(--k);border-radius:13px;box-shadow:0 3px 0 #d98b86;display:flex;align-items:center;justify-content:center;gap:2px}
+.od .desk{position:absolute;inset:auto 0 0;height:52px;background:#fffaf4;border:2.5px solid var(--k);border-radius:13px;box-shadow:0 3px 0 var(--sh);display:flex;align-items:center;justify-content:center;gap:2px}
 .od.vip .desk{background:#fff0b8}
 .od .nd{position:relative;width:44px;height:44px}.od .nd img{width:100%;height:100%}
 .od .nd .ic{position:absolute;right:-3px;bottom:-1px;width:20px;height:20px}
@@ -61,8 +63,8 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 .say b{display:block;font-weight:400;color:var(--pink);font-size:13px}
 
 #wrap{flex:1;min-height:0;display:grid;place-items:center}
-#board{position:relative;width:calc(var(--c)*7 + 12px);height:calc(var(--c)*8 + 12px);padding:6px;background:#b5375a;border-radius:16px;box-shadow:0 0 0 2.5px var(--k),0 5px 0 2px #8f2a48;touch-action:none}
-#grid{position:absolute;inset:6px;border-radius:11px;overflow:hidden;background:conic-gradient(#fff1e4 25%,#ffe3d6 0 50%,#fff1e4 0 75%,#ffe3d6 0) 0 0/calc(var(--c)*2) calc(var(--c)*2)}
+#board{position:relative;width:calc(var(--c)*7 + 12px);height:calc(var(--c)*8 + 12px);padding:6px;background:var(--fr);border-radius:16px;box-shadow:0 0 0 2.5px var(--k),0 5px 0 2px var(--frd);touch-action:none}
+#grid{position:absolute;inset:6px;border-radius:11px;overflow:hidden;background:conic-gradient(var(--c1) 25%,var(--c2) 0 50%,var(--c1) 0 75%,var(--c2) 0) 0 0/calc(var(--c)*2) calc(var(--c)*2)}
 #lay{position:absolute;inset:6px}
 #sel{position:absolute;width:var(--c);height:var(--c);border:3px solid #2aa79b;border-radius:12px;display:none;pointer-events:none;z-index:1}
 .it{position:absolute;left:0;top:0;width:var(--c);height:var(--c);transition:transform .16s ease-out;z-index:2;will-change:transform}
@@ -84,7 +86,7 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 
 /* 底栏 */
 #foot{flex:none;display:flex;gap:8px;align-items:stretch;padding:9px 10px calc(var(--bot) + 9px)}
-.big{flex:none;width:64px;height:66px;border-radius:15px;background:#fff;border:2.5px solid var(--k);box-shadow:0 3px 0 #d98b86;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;line-height:1.1;position:relative}
+.big{flex:none;width:64px;height:66px;border-radius:15px;background:#fff;border:2.5px solid var(--k);box-shadow:0 3px 0 var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;line-height:1.1;position:relative}
 .big .ic{width:38px;height:38px}.big:active,.btn:active,.od .go:active{translate:0 2px;box-shadow:none}
 .big.hot{background:#ffe28a}
 .dot{position:absolute;right:-6px;top:-7px;min-width:22px;height:22px;border-radius:11px;background:#37c98b;border:2px solid var(--k);color:#fff;font-size:14px;line-height:18px;display:none}
@@ -106,12 +108,17 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 .m #shop{display:none}.m #mall{display:flex}
 #view{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
 #view>svg{display:block;width:100%}
+#view.st{overflow:auto hidden;touch-action:pan-x;scrollbar-width:none}#view.st>svg{width:auto;height:100%;max-width:none}#view.st::-webkit-scrollbar{display:none}
+.bd{cursor:pointer}.bd:focus-visible{outline:none}.bd:focus-visible>rect{stroke:#2aa79b;stroke-width:5}.bd:active{opacity:.85}
+#toSt{position:absolute;left:10px;top:10px;z-index:3;min-height:44px;padding:0 14px 0 8px;font-size:16px}.st~#toSt{display:none}
 #panel{flex:none;background:#fffaf4;border-top:3px solid var(--k);padding:10px 12px calc(var(--bot) + 10px);display:flex;gap:10px;align-items:center}
 #panel .tx{flex:1;font-size:19px;line-height:1.25}#panel .tx small{display:block;font-size:13px;color:#8a5562}
 #steps{display:flex;gap:4px;margin-top:5px}#steps i{height:8px;flex:1;max-width:30px;border-radius:4px;background:#ecd5cd}#steps i.on{background:#37c98b}
 .bob{animation:bob 2.6s ease-in-out infinite}.stroll{animation:stroll 9s ease-in-out infinite}.stroll.b{animation-duration:7s;animation-delay:-3s}
 .cloud{animation:cloud 26s ease-in-out infinite alternate}.wheel{transform-origin:292px 96px;animation:spin 40s linear infinite}.cab{animation:spin 40s linear infinite reverse}
 .neon{animation:neon 3.4s steps(1) infinite}.flow{animation:neon 1.2s ease-in-out infinite}
+.skate{animation:skate 5s ease-in-out infinite}.skate.b{animation-duration:6.4s;animation-delay:-2s}.ball{animation:ball 1s cubic-bezier(.5,0,.5,1) infinite alternate}.snow{animation:snow 5s linear infinite}
+.fw{animation:fw 2.6s ease-out infinite}.fw.f1{animation-delay:-.9s}.fw.f2{animation-delay:-1.7s}.w2{transform-origin:200px 148px;animation:spin 40s linear infinite}.car{animation:car 22s linear infinite}
 .tk.new{animation:drop .7s cubic-bezier(.3,1.5,.5,1)}
 
 /* 弹窗 */
@@ -148,10 +155,15 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 @keyframes cloud{to{transform:translateX(190px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes neon{46%{opacity:1}50%{opacity:.55}54%{opacity:1}}
+@keyframes skate{25%{transform:translateX(26px) rotate(4deg)}50%{transform:none}75%{transform:translateX(-26px) rotate(-4deg)}}
+@keyframes ball{to{transform:translateY(-34px)}}
+@keyframes snow{0%{transform:translateY(-12px);opacity:0}15%,80%{opacity:1}100%{transform:translateY(26px);opacity:0}}
+@keyframes fw{0%{transform:scale(.1);opacity:0}25%{transform:scale(1);opacity:1}70%{opacity:1}100%{transform:scale(1.12);opacity:0}}
+@keyframes car{from{transform:translateX(-180px)}to{transform:translateX(1560px)}}
 @keyframes drop{from{transform:translateY(-46px);opacity:0}}
 @media(min-height:740px){.od{height:150px}.od .g{width:102px;height:114px;margin-left:-51px}.od .pay{top:66px}.od .desk,.od .go{height:58px}.od .nd{width:48px;height:48px}}
 @media(max-height:620px){.od{height:98px}.od .g{width:62px;height:70px;margin-left:-31px}.od .desk,.od .go{height:46px}.od .nd{width:40px;height:40px}.od .pay{top:30px}#foot{padding-top:7px;padding-bottom:calc(var(--bot) + 6px)}.big,#info{height:58px}.big .ic{width:32px;height:32px}}
-@media(max-width:350px){.pill small{display:none}}
+@media(max-width:350px){.pill small{display:none}.pill{font-size:14px;padding-right:5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -176,6 +188,7 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
   </section>
   <section id="mall">
     <div id="view"></div>
+    <button class="btn w" id="toSt"></button>
     <div id="panel"></div>
   </section>
   <div id="toast" role="status"></div>
@@ -184,6 +197,7 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 <script src="data.js"></script>
 <script src="core.js"></script>
 <script src="art.js"></script>
+<script src="mall2.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

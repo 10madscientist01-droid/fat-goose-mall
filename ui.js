@@ -56,7 +56,7 @@
       const img = e.firstChild, src = srcOf(it); if (e.k !== src) { img.src = src; e.k = src; }
       if (!(drag && drag.on && drag.id === it.id)) { if (snap) e.style.transition = 'none'; e.style.transform = tf(i); if (snap) { e.offsetWidth; e.style.transition = ''; } }
       e.classList.toggle('x', it.k === 'x'); e.classList.toggle('gen', it.k === 'g'); e.classList.toggle('want', mark.has(i));
-      if (it.k === 'g') { const cost = D.GEN_COST[S.gl[it.c] - 1]; e.lastChild.textContent = S.gl[it.c]; e.classList.toggle('up', !!cost && S.coin >= cost); }
+      if (it.k === 'g') { const cost = C.genCost(S, it.c); e.lastChild.textContent = S.gl[it.c]; e.classList.toggle('up', !!cost && S.coin >= cost); }
     });
     for (const [id, e] of els) if (!live.has(id)) { e.remove(); els.delete(id); }
     if (sel >= 0 && !S.b[sel]) sel = -1;
@@ -85,7 +85,7 @@
   const enT = $('#en span'), coT = $('#coin span');
   $('#en').prepend(el(A.icon('bolt'))); $('#coin').prepend(el(A.icon('coin'))); $('#menu').innerHTML = A.icon('gear');
   $('#tea img').src = A.item('w2');
-  $('#toMall').insertAdjacentHTML('beforeend', A.icon('mall') + '去商场'); $('#store').innerHTML = A.icon('box') + '<span>仓库</span>';
+  $('#toMall').insertAdjacentHTML('beforeend', A.icon('mall') + '<span class="tl">商业街</span>'); $('#toSt').innerHTML = A.icon('mall') + '商业街'; $('#store').innerHTML = A.icon('box') + '<span>仓库</span>';
   let shown = -1, roll;
   function top() {
     enT.innerHTML = `${S.en}<small>/${C.enMax(S)}</small>`;
@@ -97,7 +97,8 @@
     $('#lv b').textContent = S.lv; $('#lv').style.setProperty('--x', Math.round(100 * S.xp / C.xpNeed(S.lv)) + '%');
     const left = C.TEA_CD - (now() - S.teaT), rdy = C.teaReady(S, now()); $('#tea').classList.toggle('wait', !rdy);
     const s = Math.ceil(left / 1000); $('#tea span').textContent = rdy ? '领' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    const t = C.taskInfo(S); $('#toMall').classList.toggle('hot', !!t && S.coin >= t.cost);
+    const t = C.taskInfo(S), nm = C.nextMall(S), can = !!t && S.coin >= t.cost; // 装修的钱够了就直达店里，否则去街上
+    $('#toMall').classList.toggle('hot', can || !!(nm && nm.ready && S.coin >= nm.price)); $('#toMall .tl').textContent = can ? '去装修' : '商业街'; $('#toMall').can = can;
     $('#store span').textContent = `仓库 ${S.store.length}/${S.slots}`;
   }
 
@@ -110,7 +111,7 @@
       if (!e || e.sig !== sig) {
         const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${o.coin}</span></span><div class="desk">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}</div><button class="go">交货</button></div>`);
         n.sig = sig; if (e) e.replaceWith(n); else $('#orders').append(n); odEls[i] = e = n;
-        n.querySelector('.g').onclick = () => { const G = D.GUESTS.find(x => x.id === o.g); sfx.honk(); say(n, G.name, G.lines[Math.floor(Math.random() * G.lines.length)]); };
+        n.querySelector('.g').onclick = () => { const G = D.GUESTS.find(x => x.id === o.g); const ls = (D.MALLS[S.cur].lines || {})[o.g] || G.lines; sfx.honk(); say(n, G.name, ls[Math.floor(Math.random() * ls.length)]); };
         n.querySelector('.go').onclick = () => give(i);
         n.querySelectorAll('.nd').forEach(b => b.onclick = () => howto(b.dataset.k));
       }
@@ -146,10 +147,10 @@
     const b = $('#info'), it = S.b[sel]; b.textContent = '';
     const put = (img, title, sub, lv) => { if (img) { const i = el('<img alt="">'); i.src = img; b.append(i); } const t = el('<div class="tx"></div>'); if (title) { const h = el('<b></b>'); h.textContent = title; t.append(h); } const p = el('<span></span>'); if (lv) { const m = el('<em></em>'); m.textContent = lv; p.append(m); } p.append(sub); t.append(p); b.append(t); return t; };
     const btn = (html, cls, fn) => { const x = el(`<button class="btn ${cls}">${html}</button>`); x.onclick = fn; b.append(x); };
-    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut < 4 ? TUT[S.tut] : D.TIPS[tipN % D.TIPS.length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
+    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && C.taskInfo(S) && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut < 4 ? TUT[S.tut] : D.TIPS[tipN % D.TIPS.length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
     if (it.k === 'x') return put(srcOf(it), '没拆的快递', `在紧挨着它的格子里合成 ${it.hp} 次就打开，斜着不算`);
     if (it.k === 'g') {
-      const ch = D.CHAINS[it.c], l = S.gl[it.c], cost = D.GEN_COST[l - 1];
+      const ch = D.CHAINS[it.c], l = S.gl[it.c], cost = C.genCost(S, it.c);
       put('', ch.gen, '点它出' + ch.name + '材料', l + '级');
       if (cost) btn(`<span>升级<br>${cost}</span>`, S.coin >= cost ? 'g' : 'no', () => { if (C.upgrade(S, it.c)) { sfx.win(); anim(sel, 'pop'); toast(`${ch.gen}升到 ${l + 1} 级，掉的材料更好了`); refresh(); } else { sfx.no(); toast(`还差 ${cost - S.coin} 金币`); } });
       return;
@@ -168,10 +169,10 @@
     sel = -1; refresh();
   }
   let toT;
-  function toast(t, act, fn) {
+  function toast(t, act, fn, ms = act ? 4200 : 2200) {
     const b = $('#toast'); b.textContent = t; b.classList.toggle('act', !!act);
     if (act) { const x = el('<button></button>'); x.textContent = act; x.onclick = () => { b.classList.remove('on', 'act'); fn(); }; b.append(x); }
-    b.classList.add('on'); clearTimeout(toT); toT = setTimeout(() => b.classList.remove('on', 'act'), act ? 4200 : 2200);
+    b.classList.add('on'); clearTimeout(toT); toT = setTimeout(() => b.classList.remove('on', 'act'), ms);
   }
   function refresh() { C.drainInbox(S).forEach(i => setTimeout(() => anim(i, 'pop'))); sync(); orders(); top(); info(); save(); }
 
@@ -278,9 +279,9 @@
     open({ soft: 1, html: '', on: draw });
   };
   function album() {
-    const all = ['d', 'p', 't'].reduce((a, x) => a + C.maxL(x), 0), got = Object.keys(S.seen).filter(k => C.bag(k[0])).length;
+    const CH = D.MALLS.flatMap(m => m.chains), all = CH.reduce((a, x) => a + C.maxL(x), 0), got = Object.keys(S.seen).filter(k => C.bag(k[0])).length;
     const draw = k => {
-      k.innerHTML = `${X}<h2>包包图鉴</h2><p>已收集 ${got} / ${all}</p>` + ['d', 'p', 't'].map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div>${D.CHAINS[x].items.map((_, i) => { const id = x + (i + 1), s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
+      k.innerHTML = `${X}<h2>好物图鉴</h2><p>已收集 ${got} / ${all}</p>` + CH.map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div>${D.CHAINS[x].items.map((_, i) => { const id = x + (i + 1), s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
       k.querySelector('[data-x]').onclick = close;
       k.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
         const id = b.dataset.k, s = S.seen[id];
@@ -307,32 +308,60 @@
       k.querySelector('#sr').onclick = () => {
         let s; try { s = C.revive(b64.de(t.value), now()); } catch (e) { m.textContent = '这段存档不完整，再复制一次试试'; return; }
         if (!sure) { sure = true; m.textContent = `存档：${s.name || '神秘'}店长，${s.lv} 级。会覆盖现在的进度，再点一次「恢复」确认`; return; }
-        S = s; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); refresh(); if (document.body.classList.contains('m')) drawMall(); toast('欢迎回来');
+        S = s; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); theme(); refresh(); if (document.body.classList.contains('m')) drawStreet(); toast('欢迎回来');
       };
     } });
   }
 
   // ---------- 商场 ----------
-  const names = D.FLOORS.map(f => f.name);
+  const theme = () => { $('#app').dataset.mall = S.cur; document.querySelector('meta[name=theme-color]').content = getComputedStyle($('#app')).getPropertyValue('--pink').trim(); };
+  const toCounter = () => { document.body.classList.remove('m'); sfx.tap(); fit(); refresh(); };
+  const roofOf = () => D.MALLS[S.cur].floors.length - 1;
   function drawMall(newT = -1) {
-    $('#view').innerHTML = A.mall(S.task, names);
+    $('#view').classList.remove('st'); $('#view').innerHTML = A.mall(S.cur, S.task);
     if (newT >= 0) { const g = $('#tk' + newT); g && g.classList.add('new'); }
-    const t = C.taskInfo(S), p = $('#panel');
-    p.innerHTML = `<button class="big" id="back">${A.icon('counter')}回柜台</button><div class="tx"></div>` + (t ? `<button class="btn ${S.coin >= t.cost ? 'g' : 'no'}" id="fix">${A.icon('coin')}${t.cost}</button>` : '');
-    p.querySelector('.tx').innerHTML = t ? `<small>${t.F.name}</small>${t.name}<div id="steps">${[0, 1, 2, 3].map(i => `<i class="${i < t.k ? 'on' : ''}"></i>`).join('')}</div>` : '<small>全馆落成</small>今天也是热闹的一天';
-    $('#back').onclick = () => { document.body.classList.remove('m'); sfx.tap(); fit(); refresh(); };
-    if (t) $('#fix').onclick = fix;
+    const t = C.taskInfo(S), p = $('#panel'), nm = C.nextMall(S), go = !t && nm;
+    p.innerHTML = `<button class="big" id="back">${A.icon('counter')}回柜台</button><div class="tx"></div>` + (t ? `<button class="btn ${S.coin >= t.cost ? 'g' : 'no'}" id="fix">${A.icon('coin')}${t.cost}</button>` : go ? '<button class="btn" id="fix">去看看</button>' : '');
+    p.querySelector('.tx').innerHTML = t ? `<small>${t.F.name}</small>${t.name}<div id="steps">${[0, 1, 2, 3].map(i => `<i class="${i < t.k ? 'on' : ''}"></i>`).join('')}</div>` : `<small>全馆落成</small>${go ? '街上还有一栋空楼' : '今天也是热闹的一天'}`;
+    $('#back').onclick = toCounter;
+    if (t) $('#fix').onclick = fix; else if (go) $('#fix').onclick = () => { sfx.tap(); drawStreet(nm.m); };
   }
-  const scrollTo_ = (f, smooth) => { const v = $('#view'), g = $('#fl' + Math.min(4, f)); if (!g) return; const r = g.getBoundingClientRect(), R0 = v.getBoundingClientRect(); v.scrollTo({ top: v.scrollTop + r.top - R0.top - (R0.height - r.height) / 2, behavior: smooth && !calm ? 'smooth' : 'auto' }); };
+  // ---------- 商业街 ----------
+  function drawStreet(at = S.cur) {
+    const nm = C.nextMall(S), v = $('#view');
+    const info = D.MALLS.map((m, i) => { const k = C.taskOf(S, i); return { open: k >= 0, floors: Math.floor(Math.max(0, k) / 4), name: m.name, note: i && !C.full(S, i - 1) ? '先装修完上一栋' : m.price + ' 金币' }; }).concat(D.SOON.map((n, i) => ({ soon: i + 1, name: n, note: '敬请期待' })));
+    v.classList.add('st'); v.innerHTML = A.street(info);
+    const show = i => {
+      const b = info[i], m = D.MALLS[i], p = $('#panel'), k = m ? C.taskOf(S, i) : -1;
+      const buy = !b.soon && !b.open && nm && nm.m === i, ok = buy && nm.ready;
+      p.innerHTML = `<button class="big" id="back">${A.icon('counter')}回柜台</button><div class="tx"><small></small><span></span></div>` + (b.open ? '<button class="btn g" id="fix">进去</button>' : ok ? `<button class="btn ${S.coin >= nm.price ? 'g' : 'no'}" id="fix">${A.icon('coin')}${nm.price}</button>` : '');
+      p.querySelector('small').textContent = b.open ? (C.full(S, i) ? '全馆落成' : `装修 ${k}/${m.floors.length * 4}`) : b.soon ? '还在打地基' : ok ? '专卖' + m.sells : '先装修完上一栋，才能买下';
+      p.querySelector('.tx span').textContent = b.name;
+      $('#back').onclick = toCounter;
+      const f = $('#fix'); if (f) f.onclick = () => b.open ? enter(i) : buyNow(i);
+    };
+    v.querySelectorAll('.bd').forEach(e => { const i = +e.dataset.b, hit = () => { if (info[i].open) return enter(i); sfx.tap(); show(i); }; e.onclick = hit; e.onkeydown = x => { if (x.key === 'Enter' || x.key === ' ') hit(); }; });
+    show(at); requestAnimationFrame(() => { const r = v.clientHeight / 600; v.scrollLeft = (at * A.SW + 15 + A.SW / 2) * r - v.clientWidth / 2; });
+  }
+  function swap() { sel = -1; odEls.splice(0).forEach(x => x.remove()); theme(); refresh(); } // 换到另一栋楼的棋盘
+  function enter(i) { if (i !== S.cur) { C.enter(S, i); swap(); } sfx.tap(); drawMall(); const t = C.taskInfo(S); scrollTo_(t ? t.f : 0); }
+  function buyNow(i) {
+    const nm = C.nextMall(S); if (S.coin < nm.price) { sfx.no(); toast(`还差 ${nm.price - S.coin} 金币，回柜台接单吧`); return; }
+    if (C.buyMall(S) !== i) return; swap(); drawMall(); scrollTo_(0); confetti();
+    queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.gooseUri('cobbler', 'happy')}"><h2>${D.MALLS[i].name}归你了</h2><p>${D.MALLS[i].intro}</p><button class="btn" data-x>去柜台看看</button>`, end: toCounter }));
+  }
+  $('#view').addEventListener('wheel', e => { const v = $('#view'); if (v.classList.contains('st') && !e.deltaX) v.scrollLeft += e.deltaY; }, { passive: true });
+  $('#toSt').onclick = () => { sfx.tap(); drawStreet(); };
+  const scrollTo_ = (f, smooth) => { const v = $('#view'), g = $('#fl' + Math.min(roofOf(), f)); if (!g) return; const r = g.getBoundingClientRect(), R0 = v.getBoundingClientRect(); v.scrollTo({ top: v.scrollTop + r.top - R0.top - (R0.height - r.height) / 2, behavior: smooth && !calm ? 'smooth' : 'auto' }); };
   function fix() {
     const t0 = C.taskInfo(S), r = C.renovate(S);
     if (!r) { sfx.no(); toast(`还差 ${t0.cost - S.coin} 金币，回柜台接单吧`); return; }
     if (S.tut < 4) S.tut = 4;
     const top0 = $('#view').scrollTop; drawMall(S.task - 1); $('#view').scrollTop = top0; scrollTo_(r.t.f, true); sfx.win(); top(); save();
     if (r.done) {
-      const f = r.t.f, G = D.GIFT;
-      queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.gooseUri(['lady', 'lady', 'star', 'granny', 'queen'][f], 'happy')}"><h2>${f === 4 ? '天台' : names[f].split(' ')[0]}装修完成</h2><p>${r.done.story}</p><p class="note">${r.done.reward}</p><button class="btn" data-x>${f === 4 ? '开香槟' : '继续'}</button>`, end: () => {
-        if (f === 4) { confetti(); if (G.message) queue(() => ({ html: '<h2>给你的信</h2><p id="lt"></p><button class="btn" data-x>收好</button>', on: k => k.querySelector('#lt').textContent = G.message + (G.from ? '\n—— ' + G.from : '') })); }
+      const f = r.t.f, G = D.GIFT, M = D.MALLS[S.cur], roof = f === roofOf(), all = !D.SOON.length && D.MALLS.every((_, i) => C.full(S, i));
+      queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.gooseUri((M.heroes || ['lady', 'lady', 'star', 'granny', 'queen'])[f], 'happy')}"><h2>${r.done.name.split(' ')[0]}装修完成</h2><p>${r.done.story}</p><p class="note">${r.done.reward}</p><button class="btn" data-x>${roof ? '开香槟' : '继续'}</button>`, end: () => {
+        if (roof) { confetti(); if (G.message && all) queue(() => ({ html: '<h2>给你的信</h2><p id="lt"></p><button class="btn" data-x>收好</button>', on: k => k.querySelector('#lt').textContent = G.message + (G.from ? '\n—— ' + G.from : '') })); }
         else scrollTo_(f + 1, true);
       } }));
     }
@@ -341,7 +370,7 @@
     if (calm) return; const a = $('#app'), w = a.clientWidth, h = a.clientHeight;
     for (let i = 0; i < 70; i++) { const s = el(`<div class="fly" style="width:9px;height:14px;background:${['#ffd84f', '#ff6f91', '#4cc0c8', '#b98af0', '#fff'][i % 5]}"></div>`); a.append(s); const x = Math.random() * w; s.animate([{ transform: `translate(${x}px,-20px) rotate(0)` }, { transform: `translate(${x + (Math.random() - .5) * 140}px,${h + 20}px) rotate(${Math.random() * 900}deg)` }], { duration: 1800 + Math.random() * 1800, delay: Math.random() * 700, fill: 'backwards' }).onfinish = () => s.remove(); }
   }
-  $('#toMall').onclick = () => { sfx.tap(); document.body.classList.add('m'); drawMall(); const t = C.taskInfo(S); scrollTo_(t ? t.f : 0); };
+  $('#toMall').onclick = () => { sfx.tap(); const can = $('#toMall').can; document.body.classList.add('m'); if (!can) { const n = C.nextMall(S); return drawStreet(n && n.ready && S.coin >= n.price ? n.m : S.cur); } drawMall(); scrollTo_(C.taskInfo(S).f); };
 
   // ---------- 开场 ----------
   const ua = navigator.userAgent, inWx = /MicroMessenger/i.test(ua), solo = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
@@ -371,7 +400,12 @@
     if (!cur && !drag && now() - lastAct > 7000 && !document.body.classList.contains('m')) { lastAct = now(); if (S.b[sel] == null) { tipN++; info(); } const h = C.hint(S); if (h) h.forEach(i => anim(i, 'tip')); }
   }, 1000);
 
-  fit(); if (isNew) { refresh(); intro(); } else back();
+  theme(); fit(); if (isNew) { refresh(); intro(); } else back();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(fit, 50));
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && self === top_()) navigator.serviceWorker.register('sw.js').catch(() => { });
+  // 自动更新：打开或切回来时检查，新版在后台下载齐了再提醒；不点也没关系，下次打开就是新版
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw/.test(location.search)) && self === top_()) {
+    const had = !!navigator.serviceWorker.controller; let told = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || told) return; told = true; toast('新版本到了', '马上更新', () => { save(); location.reload(); }, 15000); });
+    navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); })).catch(() => { });
+  }
 }

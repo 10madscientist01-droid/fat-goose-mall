@@ -155,32 +155,86 @@
   ];
   const planks = t => N(R(0, 0, W, 200, '#5c2433', 0, 'opacity=".38"')) + `<g transform="rotate(-5 200 100)">` + R(-10, 60, 420, 22, '#c98650', 3) + '</g>' + `<g transform="rotate(4 200 110)">` + R(-10, 112, 420, 22, '#b87442', 3) + '</g>' + R(140, 72, 120, 52, '#fff4ea', 8) + T(200, 97, 18, '#5c2433', '待开业') + T(200, 115, 12, '#a0606e', t);
 
-  function mall(task, names) {
-    const base = 150, ys = [4, 3, 2, 1, 0].map(i => base + i * FH); // 一楼在最下面
-    let o = '', H = base + 5 * FH + 74;
-    const night = task >= 19;
-    o += R(0, 0, W, H, night ? '#51407f' : '#9fdcf0', 0, 'stroke="none"');
-    o += N(night ? [...Array(16)].map((_, i) => star((i * 83) % 400, 12 + (i * 47) % 190, 3 + i % 3, '#fff2c0')).join('') + C(60, 70, 26, '#fff2c0') + C(72, 62, 24, '#51407f')
-      : C(330, 56, 26, '#ffe28a') + `<g class="cloud">` + E(90, 70, 40, 14, '#fff') + E(76, 60, 20, 14, '#fff') + E(102, 56, 22, 18, '#fff') + '</g>' + E(250, 118, 34, 10, '#e4f6fb') + E(262, 110, 18, 12, '#e4f6fb'));
-    for (let f = 0; f < 5; f++) {
-      const k = Math.max(0, Math.min(4, task - f * 4)), open = task >= f * 4, y = ys[f], roof = f === 4;
+  // 每栋楼的画法；第 2 栋起由 mall2.js 等文件填进来
+  const MART = [{ F, roofOrder: [3, 0, 1, 2], night: t => t >= 19, sky: '#9fdcf0', dark: '#51407f', trim: '#fff4ea', trimD: '#e7c7b9',
+    walk: [gz('buyer', 322, 122, 50, 'stroll') + gz('student', 258, 130, 44, 'stroll b', 'happy'), gz('lady', 300, 124, 50, 'stroll', 'happy')] }];
+
+  function mall(m, task) {
+    const M = MART[m], G = g.GD.MALLS[m], n = G.floors.length, base = 150; // 一楼在最下面
+    let o = '', H = base + n * FH + 74;
+    const night = M.night(task);
+    o += R(0, 0, W, H, night ? M.dark : M.sky, 0, 'stroke="none"');
+    o += N(night ? [...Array(16)].map((_, i) => star((i * 83) % 400, 12 + (i * 47) % 190, 3 + i % 3, '#fff2c0')).join('') + C(60, 70, 26, '#fff2c0') + C(72, 62, 24, M.dark)
+      : C(330, 56, 26, '#ffe28a') + `<g class="cloud">` + E(90, 70, 40, 14, '#fff') + E(76, 60, 20, 14, '#fff') + E(102, 56, 22, 18, '#fff') + '</g>' + E(250, 118, 34, 10, '#fff', 'opacity=".7"') + E(262, 110, 18, 12, '#fff', 'opacity=".7"'));
+    for (let f = 0; f < n; f++) {
+      const k = Math.max(0, Math.min(4, task - f * 4)), open = task >= f * 4, y = base + (n - 1 - f) * FH, roof = f === n - 1;
+      const part = i => `<g class="tk" id="tk${f * 4 + i}">${M.F[f][i]()}</g>`;
       let s = '';
       if (roof) {
         if (!k) s += R(0, 176, W, 24, '#a8938f') + (open ? L('M40 176L52 160M180 176L170 164M300 176L316 158', '#79645f', 4) + R(330, 146, 34, 30, '#b9a6a4', 3) : '');
-        else { const ord = [3, 0, 1, 2].filter(i => i < k); s += ord.map(i => `<g class="tk" id="tk${f * 4 + i}">${F[f][i]()}</g>`).join(''); }
-        if (!open) s += R(140, 120, 120, 52, '#fff4ea', 8) + T(200, 145, 18, '#5c2433', '待开业') + T(200, 163, 12, '#a0606e', names[f]) + L('M160 172V178M240 172V178', K, 6);
+        else s += M.roofOrder.filter(i => i < k).map(part).join('');
+        if (!open) s += R(140, 120, 120, 52, '#fff4ea', 8) + T(200, 145, 18, '#5c2433', '待开业') + T(200, 163, 12, '#a0606e', G.floors[f].name) + L('M160 172V178M240 172V178', K, 6);
       } else {
         if (!k) s += dusty();
-        for (let i = 0; i < k; i++) s += `<g class="tk" id="tk${f * 4 + i}">${F[f][i]()}</g>`;
-        if (!open) s += planks(names[f]);
+        for (let i = 0; i < k; i++) s += part(i);
+        if (!open) s += planks(G.floors[f].name);
+        if (k === 4 && M.walk[f]) s += M.walk[f];
       }
-      if (k === 4 && f === 1) s += gz('lady', 300, 124, 50, 'stroll', 'happy');
-      if (k === 4 && f === 0) s += gz('buyer', 322, 122, 50, 'stroll') + gz('student', 258, 130, 44, 'stroll b', 'happy');
-      o += `<g id="fl${f}" transform="translate(0 ${y})">${s}` + R(-4, 200, W + 8, 14, '#fff4ea') + N(R(0, 208, W, 4, '#e7c7b9')) + '</g>';
+      o += `<g id="fl${f}" transform="translate(0 ${y})">${s}` + R(-4, 200, W + 8, 14, M.trim) + N(R(0, 208, W, 4, M.trimD)) + '</g>';
     }
-    const g0 = base + 5 * FH;
+    const g0 = base + n * FH;
     o += R(0, g0, W, 74, '#8f8794', 0, 'stroke="none"') + N(R(0, g0, W, 16, '#d8cfd6') + [0, 1, 2, 3, 4].map(i => R(20 + i * 84, g0 + 42, 44, 6, '#fff')).join(''));
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="肥鹅购物广场剖面图">${wrap(o, 3)}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${G.name}剖面图">${wrap(o, 3)}</svg>`;
+  }
+
+  // ================= 商业街 =================
+  const SW = 290, GY = 470; // 每栋楼占的宽度、地面高度
+  const win = (x, y, w, h, on) => R(x, y, w, h, on ? '#ffe9a0' : '#7d7192', 4, 'stroke-width="2.6"') + (on ? N(P(`M${x + 3} ${y + 3}H${x + w * .5}L${x + 3} ${y + h * .7}Z`, '#fff7d6')) : N(P(`M${x + 3} ${y + 3}H${x + w * .4}L${x + 3} ${y + h * .5}Z`, '#978cab')));
+  const door = (x, c) => R(x - 30, GY - 66, 60, 66, '#fff4ea', 4) + R(x - 24, GY - 60, 23, 60, c, 2, 'stroke-width="2.6"') + R(x + 1, GY - 60, 23, 60, c, 2, 'stroke-width="2.6"') + L(`M${x - 6} ${GY - 34}V${GY - 22}M${x + 6} ${GY - 34}V${GY - 22}`, gold, 3);
+  const awning = (x, w, y, a, b) => [...Array(w / 20)].map((_, i) => P(`M${x + i * 20} ${y}H${x + i * 20 + 20}V${y + 16}Q${x + i * 20 + 10} ${y + 27} ${x + i * 20} ${y + 16}Z`, i % 2 ? b : a, 'stroke-width="2.4"')).join('');
+  const FRONT = [
+    fl => { // 肥鹅购物广场：粉色五层
+      let s = R(28, 196, 234, GY - 196, '#ffa9b8', 6) + N(R(236, 198, 24, GY - 200, '#f28ba0') + R(30, 196, 230, 5, '#ffd0d9'));
+      for (let f = 1; f < 4; f++) { const y = GY - 84 - f * 54; s += R(22, y + 46, 246, 8, '#fff4ea', 3, 'stroke-width="2.4"') + [0, 1, 2, 3].map(i => win(44 + i * 54, y + 6, 38, 36, f < fl)).join(''); }
+      s += win(42, GY - 64, 56, 48, fl > 0) + win(192, GY - 64, 56, 48, fl > 0) + (fl > 0 ? put('d9', 54, GY - 54, 32) + put('p6', 204, GY - 54, 32) : '') + door(145, fl > 0 ? '#7fd0ea' : '#7d7192') + awning(35, 220, GY - 88, '#e8476a', '#fff');
+      s += (fl > 4 ? `<g transform="translate(0 -4)">` + plant(54, 196, .7) + plant(236, 196, .7) + `<g class="w2">` + `<circle cx="200" cy="148" r="38" fill="none" stroke-width="7"/><circle cx="200" cy="148" r="38" fill="none" stroke="#fff4ea" stroke-width="3"/>` + [0, 45, 90, 135].map(a => `<path d="M162 148H238" stroke="#fff4ea" stroke-width="2.4" transform="rotate(${a} 200 148)"/>`).join('') + [0, 1, 2, 3, 4, 5, 6, 7].map(i => C((200 + 38 * Math.cos(i * Math.PI / 4)).toFixed(1), (148 + 38 * Math.sin(i * Math.PI / 4)).toFixed(1), 6, ['#ff6f91', '#ffd84f', '#4cc0c8', '#b98af0'][i % 4], 'stroke-width="2"')).join('') + '</g></g>' : '');
+      s += gz('plain', 84, 118, 62, 'bob', 'happy') + R(44, 178, 202, 40, '#e8476a', 12) + R(51, 185, 188, 26, '#fff4ea', 7, 'stroke-width="2"') + T(145, 206, 22, '#e8476a', '肥鹅购物广场');
+      return s;
+    },
+    fl => { // 鹅步天街：圆角三层，楼顶一只大高跟鞋
+      let s = P(`M28 ${GY}V296Q28 250 74 250H216Q262 250 262 296V${GY}Z`, '#8fa2ef') + N(P(`M236 256Q260 266 260 296V${GY}H232V270Z`, '#6f84dc'));
+      for (let f = 1; f < 3; f++) { const y = GY - 88 - f * 58; s += [0, 1, 2].map(i => P(`M${46 + i * 70} ${y + 50}V${y + 22}Q${46 + i * 70} ${y + 4} ${75 + i * 70 - 4} ${y + 4}Q${100 + i * 70} ${y + 4} ${100 + i * 70} ${y + 22}V${y + 50}Z`, f < fl ? '#ffe9a0' : '#665f8a', 'stroke-width="2.6"')).join('') + R(22, y + 50, 246, 7, '#f4f2ff', 3, 'stroke-width="2.4"'); }
+      s += win(42, GY - 64, 56, 48, fl > 0) + win(192, GY - 64, 56, 48, fl > 0) + (fl > 0 ? put('h7', 54, GY - 54, 32) + put('s7', 204, GY - 54, 32) : '') + door(145, fl > 0 ? '#c9f3ff' : '#665f8a') + awning(35, 220, GY - 88, '#5b6fd6', '#f4f2ff');
+      s += `<svg x="84" y="112" width="122" height="122" viewBox="0 0 100 100">${I.h7 ? `<g stroke-width="3.4">${I.h9()}</g>` : ''}</svg>` + R(62, 222, 166, 40, '#5b6fd6', 20) + R(69, 229, 152, 26, '#f4f2ff', 13, 'stroke-width="2"') + T(145, 250, 22, '#5b6fd6', '鹅步天街');
+      return s;
+    },
+  ];
+  const SHADE = [ // 还没做的楼：香水瓶、钟楼、宫殿
+    P(`M58 ${GY}V262Q58 232 92 232H198Q232 232 232 262V${GY}Z`) + R(118, 198, 54, 36) + R(104, 156, 82, 44, '', 8),
+    P(`M46 ${GY}V312H96V190L145 112L194 190V312H244V${GY}Z`) + C(145, 214, 26, '#e6ecfa', 'stroke="none"') + L('M145 214V198M145 214L156 220', '#8f9fc9', 4),
+    P(`M30 ${GY}V290H70V262Q70 226 100 214V196L103 186L106 196V214Q120 220 126 232Q128 176 145 160V138L148 126L151 138V160Q166 176 168 232Q172 220 186 214V196L189 186L192 196V214Q222 226 222 262V290H262V${GY}Z`),
+  ];
+  const signpost = (t1, t2) => L(`M145 ${GY - 92}V${GY}`, K, 9) + R(62, GY - 152, 166, 64, '#fff4ea', 10) + T(145, GY - 122, 20, K, t1) + T(145, GY - 101, 14, '#a0606e', t2);
+  // info: [{open, floors, name, note}]，没开的楼 open=false；最后几栋是 soon
+  function street(info) {
+    const total = info.length * SW + 30, H = 600;
+    let o = R(0, 0, total, H, '#a9e0f2', 0, 'stroke="none"') + N(C(250, 62, 30, '#ffe28a') + [...Array(Math.ceil(total / 260))].map((_, i) => E(60 + i * 260, 84 + i % 2 * 34, 46, 14, '#fff') + E(46 + i * 260, 73 + i % 2 * 34, 22, 14, '#fff') + E(76 + i * 260, 68 + i % 2 * 34, 24, 18, '#fff')).join('')
+      + [...Array(Math.ceil(total / 70))].map((_, i) => R(i * 70, 300 - (i * 53) % 90, 62, 200, '#8fcbe4', 4)).join(''));
+    o += N(R(0, GY - 2, total, 46, '#f3dcd0') + [...Array(Math.ceil(total / 44))].map((_, i) => R(i * 44, GY, 2, 40, '#dfc0b2')).join('') + R(0, GY + 40, total, 8, '#c9a99c') + R(0, GY + 48, total, 100, '#8f8794') + [...Array(Math.ceil(total / 84))].map((_, i) => R(i * 84 + 14, GY + 90, 46, 7, '#fff')).join(''));
+    info.forEach((b, i) => {
+      let s;
+      if (b.soon) s = `<g fill="#8f9fc9" stroke="#7485b5" stroke-width="3">${SHADE[b.soon - 1].replace(/fill="(none|)"/g, 'fill="#8f9fc9"')}</g>` + signpost(b.name, b.note);
+      else if (b.open) s = FRONT[i](b.floors);
+      else s = `<g opacity=".42">${FRONT[i](0)}</g>` + `<g transform="rotate(-4 145 330)">` + R(14, 322, 262, 16, '#c98650', 3) + '</g>' + R(40, 300, 8, GY - 300, '#e0951b') + R(242, 300, 8, GY - 300, '#e0951b') + signpost(b.name, b.note);
+      o += `<g class="bd" data-b="${i}" role="button" tabindex="0" aria-label="${b.name}" transform="translate(${i * SW + 15} 0)">${s}<rect x="10" y="100" width="270" height="400" fill="transparent" stroke="none"/></g>`;
+    });
+    const lamp = x => L(`M${x} ${GY + 34}V${GY - 92}`, K, 8) + L(`M${x} ${GY + 34}V${GY - 92}`, '#5a6f8c', 3.4) + C(x, GY - 102, 12, '#fff3b0') + R(x - 7, GY - 94, 14, 6, '#5a6f8c', 2, 'stroke-width="2"');
+    info.forEach((b, i) => { o += lamp(i * SW + 15); });
+    const opened = info.filter(b => b.open).length;
+    o += gz('lady', 40, GY - 8, 46, 'stroll', 'happy') + gz('buyer', 214, GY - 4, 44, 'stroll b') + (opened > 1 ? gz('cinder', SW + 60, GY - 8, 46, 'stroll', 'happy') + gz('runner', SW + 210, GY - 4, 46, 'stroll b', 'happy') : '');
+    // 路上一只开敞篷车的鹅
+    o += `<g class="car">` + gz('boss', 46, GY + 34, 42) + P(`M6 ${GY + 100}V${GY + 82}Q8 ${GY + 72} 24 ${GY + 72}H96L112 ${GY + 80}Q134 ${GY + 82} 134 ${GY + 100}Z`, '#e8476a') + N(R(10, GY + 92, 122, 6, '#c52f53')) + C(34, GY + 102, 11, '#3a2c3c') + C(108, GY + 102, 11, '#3a2c3c') + N(C(34, GY + 102, 4.4, '#fff4ea') + C(108, GY + 102, 4.4, '#fff4ea')) + C(130, GY + 86, 4, '#fff3b0', 'stroke-width="2"') + '</g>';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${H}" role="img" aria-label="商业街">${wrap(o, 3)}</svg>`;
   }
 
   // ---------- 界面小图标 ----------
@@ -194,6 +248,7 @@
   };
   const icon = k => `<svg class="ic" viewBox="0 0 100 100" aria-hidden="true">${ui[k]}</svg>`;
 
-  g.GA = { item, gooseUri, gooseSvg, mall, icon, FH, names: Object.keys(I) };
+  g.GA = { item, gooseUri, gooseSvg, mall, street, SW, icon, FH, names: I,
+    kit: { K, R, C, E, P, L, N, T, star, gem, paw, gold, goldD, I, Acc, cloth, put, gz, bulbs, MART, W } };
   if (typeof module !== 'undefined') module.exports = g.GA;
 })(typeof window !== 'undefined' ? window : globalThis);

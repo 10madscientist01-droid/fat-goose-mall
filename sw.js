@@ -1,15 +1,15 @@
-// 让游戏断网也能打开。先用缓存、后台更新：改了游戏后，她下次再打开就是新版
-const V = 'fgm-1', CORE = ['./', 'index.html', 'data.js', 'core.js', 'art.js', 'ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(CORE))); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('fgm-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+// 让游戏断网也能打开，并且自动更新。
+// 每次发布都要改 V：浏览器发现 sw.js 变了，就把整套新文件下载齐，再一次性换上，不会新旧混用
+const V = 'fgm-2', CORE = ['./', 'index.html', 'data.js', 'core.js', 'art.js', 'mall2.js', 'ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))); });
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('fgm-') && x !== V && x !== 'fgm-font').map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url), mine = u.origin === location.origin, font = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if (!mine && !font) return;
-  e.respondWith(caches.open(V).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: mine });
-    const net = fetch(e.request, mine ? { cache: 'no-cache' } : {}).then(r => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; });
-    if (hit) { e.waitUntil(net.catch(() => { })); return hit; }
-    return net;
+  e.respondWith(caches.open(mine ? V : 'fgm-font').then(async c => {
+    const hit = await c.match(e.request, { ignoreSearch: mine }); if (hit) return hit;
+    const r = await fetch(e.request); if (font && (r.ok || r.type === 'opaque')) c.put(e.request, r.clone());
+    return r;
   }));
 });
