@@ -283,29 +283,30 @@
   const planks = t => N(R(0, 0, W, 200, '#6b3a26', 0, 'opacity=".38"')) + `<g transform="rotate(-5 200 100)">` + R(-10, 60, 420, 22, '#c98650', 3) + '</g>' + `<g transform="rotate(4 200 110)">` + R(-10, 112, 420, 22, '#b87442', 3) + '</g>' + R(140, 72, 120, 52, '#fff4ea', 8) + T(200, 97, 18, '#6b3a26', '待开业') + T(200, 115, 12, '#a0606e', t);
 
   // 每栋楼的画法；第 2 栋起由 mall2.js 等文件填进来
-  const MART = [{ F, roofOrder: [3, 0, 1, 2], night: t => t >= 19, sky: '#9fdcf0', dark: '#51407f', trim: '#fff4ea', trimD: '#e7c7b9',
+  const MART = [{ F, roofOrder: [3, 0, 1, 2], night: t => t >= 47, sky: '#9fdcf0', dark: '#51407f', trim: '#fff4ea', trimD: '#e7c7b9',
     walk: [gz('buyer', 322, 122, 50, 'stroll') + gz('student', 258, 130, 44, 'stroll b', 'happy'), gz('lady', 300, 124, 50, 'stroll', 'happy')] }];
 
   function mall(m, task) {
-    const M = MART[m], G = g.GD.MALLS[m], n = G.floors.length, base = 150; // 一楼在最下面
+    const ST = g.GD.STEPS, M = MART[m], G = g.GD.MALLS[m], n = G.floors.length, base = 150; // 一楼在最下面
     let o = '', H = base + n * FH + 74;
     const night = M.night(task);
     o += R(0, 0, W, H, night ? M.dark : M.sky, 0, 'stroke="none"');
     o += N(night ? [...Array(16)].map((_, i) => star((i * 83) % 400, 12 + (i * 47) % 190, 3 + i % 3, '#fff2c0')).join('') + C(60, 70, 26, '#fff2c0') + C(72, 62, 24, M.dark)
       : C(330, 56, 26, '#ffe28a') + `<g class="cloud">` + E(90, 70, 40, 14, '#fff') + E(76, 60, 20, 14, '#fff') + E(102, 56, 22, 18, '#fff') + '</g>' + E(250, 118, 34, 10, '#fff', 'opacity=".7"') + E(262, 110, 18, 12, '#fff', 'opacity=".7"'));
     for (let f = 0; f < n; f++) {
-      const k = Math.max(0, Math.min(4, task - f * 4)), open = task >= f * 4, y = base + (n - 1 - f) * FH, roof = f === n - 1;
-      const part = i => `<g class="tk" id="tk${f * 4 + i}">${M.F[f][i]()}</g>`;
+      const k = Math.max(0, Math.min(ST, task - f * ST)), open = task >= f * ST, y = base + (n - 1 - f) * FH, roof = f === n - 1;
+      // 第 1、4、7、10 步是大件（M.F），中间是小摆设（M.X，每层 6 样，写成 [层次, 画法]：s 最底下的天空，b 墙面和地面，f 最前面）
+      const X = M.X && M.X[f] || [], small = [1, 2, 4, 5, 7, 8], tk = (i, t) => i < k ? `<g class="tk" id="tk${f * ST + i}">${t()}</g>` : '', big = i => tk(i * 3, M.F[f][i]), lay = c => X.map((x, q) => x[0] === c ? tk(small[q], x[1]) : '').join('');
       let s = '';
       if (roof) {
         if (!k) s += R(0, 176, W, 24, '#a8938f') + (open ? L('M40 176L52 160M180 176L170 164M300 176L316 158', '#79645f', 4) + R(330, 146, 34, 30, '#b9a6a4', 3) : '');
-        else s += M.roofOrder.filter(i => i < k).map(part).join('');
+        else s += lay('s') + M.roofOrder.map((i, q) => big(i) + (i === 0 ? lay('b') : '')).join('') + lay('f');
         if (!open) s += R(140, 120, 120, 52, '#fff4ea', 8) + T(200, 145, 18, '#6b3a26', '待开业') + T(200, 163, 12, '#a0606e', G.floors[f].name) + L('M160 172V178M240 172V178', K, 6);
       } else {
         if (!k) s += dusty();
-        for (let i = 0; i < k; i++) s += part(i);
+        if (k) s += big(0) + lay('b') + big(1) + big(2) + big(3) + lay('f');
         if (!open) s += planks(G.floors[f].name);
-        if (k === 4 && M.walk[f]) s += M.walk[f];
+        if (k === ST && M.walk[f]) s += M.walk[f];
       }
       o += `<g id="fl${f}" transform="translate(0 ${y})">${s}` + R(-4, 200, W + 8, 14, M.trim) + N(R(0, 208, W, 4, M.trimD)) + '</g>';
     }
