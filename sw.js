@@ -1,6 +1,6 @@
 // 让游戏断网也能打开，并且自动更新。
 // 每次发布都要改 V：浏览器发现 sw.js 变了，就把整套新文件下载齐，再一次性换上，不会新旧混用
-const V = 'fgm-7', CORE = ['./', 'index.html', 'data.js', 'core.js', 'art.js', 'mall2.js', 'mall3.js', 'decor.js', 'art3d.js', 'ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
+const V = 'fgm-8', CORE = ['./', 'index.html', 'data.js', 'core.js', 'art.js', 'mall2.js', 'mall3.js', 'decor.js', 'art3d.js', 'sound.js', 'ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('fgm-') && x !== V && x !== 'fgm-font').map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

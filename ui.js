@@ -12,24 +12,8 @@
   const save = () => { if (!opened) return; S.last = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
 
   // ---------- 声音 ----------
-  let ac;
-  const tone = (f, t = .12, type = 'sine', v = .14, d = 0, to) => {
-    if (S.mute || !ac) return;
-    const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + d;
-    o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + t);
-    g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.0008, s + t);
-    o.connect(g).connect(ac.destination); o.start(s); o.stop(s + t + .02);
-  };
-  const sfx = {
-    tap: () => tone(430, .09, 'triangle', .16, 0, 720),
-    merge: l => { const b = 392 * Math.pow(2, l / 12); tone(b, .14, 'triangle', .18); tone(b * 1.5, .2, 'triangle', .14, .07); },
-    coin: () => { tone(988, .08, 'square', .045); tone(1319, .22, 'square', .045, .08); },
-    box: () => { tone(170, .12, 'sawtooth', .06, 0, 80); tone(660, .12, 'triangle', .1, .08); },
-    no: () => tone(210, .16, 'triangle', .13, 0, 150),
-    honk: () => { tone(330, .13, 'sawtooth', .07, 0, 250); tone(300, .18, 'sawtooth', .07, .16, 220); },
-    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .26, 'triangle', .15, i * .1)),
-  };
-  addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { } }, true);
+  const sfx = window.GS; sfx.mute = S.mute;
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(e, sfx.wake, true);
 
   // ---------- 尺寸 ----------
   let c = 52;
@@ -74,7 +58,7 @@
     if (drag || busy || document.body.classList.contains('m')) return;
     const r = C.finish(S, now());
     if (r.length) {
-      refresh(); sfx.merge(7); lastAct = now();
+      refresh(); sfx.done(); lastAct = now();
       r.forEach(x => { flyIn(x.at, x.from); anim(x.at, 'pop'); anim(x.from, 'hit'); sparkle(x.at); if (x.bonus != null) flyIn(x.bonus, x.at); if (x.fresh && S.tut >= 4 && !D.CHAINS[x.k[0]].wrap) found(x.k); });
     } else if (!cur) orders();
     S.b.forEach(w => w && w.mk && clock(w)); const t = $('#mkT'), w = S.b[sel]; if (t && w && w.mk) t.textContent = leftS(w);
@@ -124,10 +108,10 @@
   const odEls = [];
   function orders(entering = -1) {
     S.orders.forEach((o, i) => {
-      const k0 = o.need[0], ok = C.have(S, o.need), all = ok.every(x => x >= 0), coin = C.coinOf(S, o), nd = C.needs(S, k0), sig = o.g + o.need + coin + nd.map(x => x.k + C.isCooking(x.at));
+      const k0 = o.need[0], ok = C.have(S, o.need), all = ok.every(x => x >= 0), coin = C.coinOf(S, o), nd = C.needs(S, k0), sig = o.g + o.need + coin + (o.hi ? 'h' : '') + nd.map(x => x.k + C.isCooking(x.at));
       let e = odEls[i];
       if (!e || e.sig !== sig) {
-        const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${coin}</span></span><div class="desk cr">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}<button class="mt${nd.length > 4 ? ' sm' : ''}" aria-label="看配方">${nd.map(x => `<i${C.isCooking(x.at) ? ' class="ck"' : ''}><img alt="${meta(x.k).name}" src="${A.item(x.k)}"></i>`).join('')}</button></div><button class="go">交货</button></div>`);
+        const n = el(`<div class="od${o.vip ? ' vip' : ''}${o.hi ? ' big1' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${coin}</span></span>${o.hi ? '<span class="hi">大单</span>' : ''}<div class="desk cr">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}<button class="mt${nd.length > 4 ? ' sm' : ''}" aria-label="看配方">${nd.map(x => `<i${C.isCooking(x.at) ? ' class="ck"' : ''}><img alt="${meta(x.k).name}" src="${A.item(x.k)}"></i>`).join('')}</button></div><button class="go">交货</button></div>`);
         n.sig = sig; if (e) e.replaceWith(n); else $('#orders').append(n); odEls[i] = e = n;
         n.querySelector('.g').onclick = () => { const G = D.GUESTS.find(x => x.id === o.g); const ls = (D.MALLS[C.home(o.need[0])].lines || {})[o.g] || G.lines; sfx.honk(); say(n, G.name, ls[Math.floor(Math.random() * ls.length)]); };
         n.querySelector('.go').onclick = () => give(i);
@@ -152,12 +136,12 @@
   function loadOn(a, t) {
     const x = S.b[a], B = D.BENCH[S.b[t].t], r = C.load(S, a, t);
     if (r.err) { sfx.no(); toast(WHY[r.err](x, B)); return refresh(); }
-    sel = t; refresh(); anim(t, r.ready ? 'pop' : 'hit'); if (r.ready) sfx.merge(4); else sfx.tap();
+    sel = t; refresh(); anim(t, r.ready ? 'pop' : 'hit'); if (r.ready) sfx.ready(); else sfx.put();
   }
   function takeOff(t, n) { const e = C.unload(S, t, n); if (e < 0) { sfx.no(); return toast('棋盘满了，没地方放'); } sfx.tap(); refresh(); flyIn(e, t); }
   function craftAt(t) {
     const r = C.craft(S, t, now()); lastAct = now(); if (!r) return; if (r.err) { sfx.no(); return toast(`台子正忙，${leftS(S.b[t])}`); }
-    if (S.tut < 4) sel = -1; refresh(); anim(t, 'pop'); sfx.box();
+    if (S.tut < 4) sel = -1; refresh(); anim(t, 'pop'); sfx.work(S.b[t].t);
     if (r.kept) { flyIn(r.kept.i, t); toast(`好台子省料，省下一份${meta(C.code(r.kept.it)).name}`); }
   }
   let busy = false;
@@ -165,7 +149,7 @@
     if (busy) return; const r = C.deliver(S, i); if (!r) return; busy = true; lastAct = now();
     const card = odEls[i], gb = card.querySelector('.g');
     r.items.forEach(x => { const e = els.get(x.it.id); if (e) fly(srcOf(x.it), e, gb, 1, c); });
-    sfx.coin(); fly(COIN, card, $('#coin'), 6, 26); card.classList.remove('ok'); card.classList.add('out'); card.querySelector('.desk').style.visibility = 'hidden';
+    sfx.sell(r.o.hi); fly(COIN, card, $('#coin'), r.o.hi ? 12 : 6, 26); card.classList.remove('ok'); card.classList.add('out'); card.querySelector('.desk').style.visibility = 'hidden';
     if (S.tut === 2) S.tut = 3;
     sel = -1; sync(); top(); info(); save();
     setTimeout(() => { busy = false; orders(i); if (r.tea != null) anim(r.tea, 'pop'); if (r.blind) { refresh(); toast('顾客送来一个快递盲盒'); } if (r.part) { const got = C.drainInbox(S); refresh(); got.forEach(x => { flyIn(x, 3); anim(x, 'pop'); }); toast(r.part.gem ? `台子都满级了，改送 ${r.part.gem} 颗钻石` : got.length || !r.part.l ? '顾客送来一个制作台零件' : '有零件等着，先腾一格出来'); } }, calm ? 0 : 430);
@@ -238,7 +222,7 @@
   }
   function useIt(i) {
     const e = els.get(S.b[i].id), src = srcOf(S.b[i]), r = C.use(S, i); if (!r) return;
-    if (r.kind === 'energy') { fly(src, e, $('#en'), 1, c); sfx.merge(6); } else { fly(COIN, e, $('#coin'), 5, 26); sfx.coin(); }
+    if (r.kind === 'energy') { fly(src, e, $('#en'), 1, c); sfx.sip(); } else { fly(COIN, e, $('#coin'), 5, 26); sfx.coin(); }
     sel = -1; refresh();
   }
   let toT;
@@ -286,7 +270,7 @@
     if (r.type === 'merge') {
       sfx.merge(r.it.l); sel = t; if (S.tut === 1) { S.tut = 2; sel = -1; } // 教学时底部留给提示语
       refresh(); anim(t, 'pop'); sparkle(t);
-      if (r.opened.length) { setTimeout(sfx.box, 90); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); } r.hit.forEach(i => anim(i, 'hit'));
+      if (r.opened.length) { setTimeout(sfx.box, 260); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); } r.hit.forEach(i => anim(i, 'hit'));
       if (r.opened.length && S.n.box === r.opened.length) toast('箱子开了！在箱子旁边合成，就能拆快递');
       else if (!S.n.box && !r.hit.length && S.n.merge % 4 === 2 && S.b.some(x => x && x.k === 'x')) toast('挪到箱子旁边再合成，就能拆快递');
       if (r.fresh && C.bag(r.it.c) && r.it.l >= 4) found(C.code(r.it));
@@ -299,24 +283,24 @@
   // 零件装到制作台上
   function fitPart(z, w) { if (z < 0 || w < 0) return; const e = els.get(S.b[z].id), te = els.get(S.b[w].id); if (e && te) fly(srcOf(S.b[z]), e, te, 1, c); fitted(w, C.move(S, z, w)); }
   function fitted(t, r) {
-    sel = t; refresh(); anim(t, 'pop'); sparkle(t); sfx.win(); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); r.hit.forEach(i => anim(i, 'hit'));
-    const p = C.perk(r.bench.l); toast(`${D.BENCH[r.bench.t].name}升到 ${r.bench.l} 级，做得快 ${p.fast}%，多卖 ${p.sell}%`);
+    sel = t; refresh(); anim(t, 'pop'); sparkle(t); sfx.up(); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); r.hit.forEach(i => anim(i, 'hit'));
+    const p = C.perk(r.bench.l); toast(`${D.BENCH[r.bench.t].name}升到 ${r.bench.l} 级，做得快 ${p.fast}%，多卖 ${p.sell}%，${p.save}% 机会省料`);
     if (r.gem != null) queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.item('dia')}"><h2>制作台全满级</h2><p>这栋楼的台子都升到顶了。\n以后的零件直接换成钻石${r.gem ? `，这次先换了 ${r.gem} 颗` : ''}</p><button class="btn" data-x>收下</button>` }));
   }
   function tap(i) {
     const it = S.b[i]; if (!it) return refresh();
     // 工作台和材料箱：第一下只选中看信息，再点才打开或出材料
     const again = sel === i;
-    if ((it.k === 'w' || it.k === 'g') && !again) { sel = i; tone(520, .05, 'triangle', .08); sync(); info(); anim(i, 'tap'); return; }
+    if ((it.k === 'w' || it.k === 'g') && !again) { sel = i; sfx.tap(); sync(); info(); anim(i, 'tap'); return; }
     if (it.k === 'w') { if (C.result(S, it)) return craftAt(i); anim(i, 'tap'); return S.tut < 3 ? undefined : bench(it.t); }
     if (it.k === 'g') {
       const r = C.produce(S, i); sel = i;
       if (r.err === 'energy') { sfx.no(); refresh(); return noEnergy(); }
       if (r.err === 'full') { sfx.no(); toast('棋盘满了，先合一合、卖一卖'); return refresh(); }
-      sfx.tap(); if (S.tut === 0) S.tut = 1; if (S.tut < 2) sel = -1; refresh(); anim(i, 'tap'); flyIn(r.to, i); return;
+      sfx.out(); if (S.tut === 0) S.tut = 1; if (S.tut < 2) sel = -1; refresh(); anim(i, 'tap'); flyIn(r.to, i); return;
     }
     if (sel === i && it.k === 'i' && D.CHAINS[it.c].use) return useIt(i);
-    sel = i; tone(520, .05, 'triangle', .08); sync(); info(); anim(i, it.k === 'x' ? 'hit' : 'tap');
+    sel = i; sfx.tap(); sync(); info(); anim(i, it.k === 'x' ? 'hit' : 'tap');
   }
   function sparkle(i) {
     if (calm) return; const [x, y] = xy(i);
@@ -331,7 +315,7 @@
   const queue = f => { Q.push(f); if (!cur) setTimeout(next, 500); };
   function next() { if (cur || !Q.length) return; const o = Q.shift()(); if (o) open(o); else next(); }
   function open(o) {
-    cur = o; const k = $('#card'); k.innerHTML = o.html; $('#dlg').classList.add('on'); if (o.snd) sfx[o.snd]();
+    cur = o; const k = $('#card'); k.innerHTML = o.html; $('#dlg').classList.add('on'); if (o.snd) setTimeout(sfx[o.snd], 420); // 等前一个声音（做好了、合成）响完
     k.style.animation = 'none'; k.offsetWidth; k.style.animation = '';
     k.querySelectorAll('[data-x]').forEach(b => b.onclick = close); o.on && o.on(k); k.scrollTop = 0;
   }
@@ -347,7 +331,7 @@
     const rdy = C.teaReady(S, now()), n = C.TEA.length - C.teaHad(S, now());
     open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item('w2')}"><h2>店长累了</h2><p>${rdy ? `喝杯免费奶茶，马上满血复活\n今天还有 ${n} 杯` : `体力每 2 分钟回 1 点，棋盘上的奶茶也能喝\n${n ? `免费奶茶今天还有 ${n} 杯，下一杯在做` : '今天的免费奶茶喝完了，明天再来'}`}</p><div class="row"><button class="btn ${rdy ? 'g' : 'w'}" id="nt">${rdy ? '干杯 +40' : '歇一会儿'}</button><button class="btn" id="nd">${A.icon('dia')}钻石换体力</button></div>`, on: k => { k.querySelector('#nt').onclick = () => { close(); if (rdy) drink(); }; k.querySelector('#nd').onclick = () => { close(); shop('item'); }; } });
   }
-  function drink() { if (C.freeTea(S, now())) { fly(A.item('w2'), $('#tea'), $('#en'), 1, 36); sfx.merge(6); const n = C.TEA.length - C.teaHad(S, now()); toast(n ? `体力 +40，今天还有 ${n} 杯` : '体力 +40，今天的喝完了'); top(); save(); } else { sfx.no(); toast(C.teaHad(S, now()) < C.TEA.length ? '下一杯还在做，越往后做得越久' : '今天 5 杯都喝完了，明天再来'); } }
+  function drink() { if (C.freeTea(S, now())) { fly(A.item('w2'), $('#tea'), $('#en'), 1, 36); sfx.sip(); const n = C.TEA.length - C.teaHad(S, now()); toast(n ? `体力 +40，今天还有 ${n} 杯` : '体力 +40，今天的喝完了'); top(); save(); } else { sfx.no(); toast(C.teaHad(S, now()) < C.TEA.length ? '下一杯还在做，越往后做得越久' : '今天 5 杯都喝完了，明天再来'); } }
   $('#tea').onclick = drink;
   // 一件成品的配方：要什么、有没有、在哪儿出
   function rows(k) {
@@ -414,12 +398,12 @@
     const row = (id, ic, t, sub) => `<button id="${id}">${ic}<span><b>${t}</b>${sub}</span><em>›</em></button>`, im = k => `<img alt="" src="${A.item(k)}">`;
     open({ soft: 1, html: `${X}<h2>设置</h2><div class="me"><img alt="" src="${A.gooseUri('keeper', 'happy')}"><span><b id="mn"></b>合成 ${S.n.merge} 次，做了 ${S.n.make || 0} 件\n接待 ${S.n.order} 位顾客</span></div>
       <button class="top" id="mp">${im('dia')}<span><b>钻石充值</b>体力、道具、新角色</span><i>${S.gem}</i></button>
-      <div class="sl">${S.day ? row('mj', im('y1'), '今日小任务', C.jobReady(S) ? `有 ${C.jobReady(S)} 份奖励可以领` : `今天领了 ${S.day.t.filter(t => t.got).length} / 3`) : ''}${row('mi', im('basket'), '钻石兑换', '奶茶、开箱小刀、跑腿篮子')}${row('mk', `<img alt="" src="${A.gooseUri('keeper')}">`, '店长形象', `已解锁 ${Object.keys(S.skins).length} / ${D.SKINS.length}`)}${row('ma', A.icon('book'), '好物图鉴', '见过的东西都在这里')}${row('ms', im('bell'), '声音', '').replace('›', `<u class="${S.mute ? '' : 'on'}"></u>`)}${row('mh', A.icon('mall'), '装到手机桌面', '全屏，断网也能玩')}${row('mb', A.icon('box'), '备份存档', '换手机前存一份')}</div>`, on: k => {
+      <div class="sl">${S.day ? row('mj', im('y1'), '今日小任务', C.jobReady(S) ? `有 ${C.jobReady(S)} 份奖励可以领` : `今天领了 ${S.day.t.filter(t => t.got).length} / 3`) : ''}${row('mi', im('basket'), '钻石兑换', '奶茶、开箱小刀、跑腿篮子')}${row('mk', `<img alt="" src="${A.gooseUri('keeper')}">`, '店长形象', `已解锁 ${Object.keys(S.skins).length} / ${D.SKINS.length}`)}${row('ma', A.icon('book'), '好物图鉴', '见过的东西都在这里')}${row('ms', im('bell'), '声音', '听不到？看看手机是不是静音了').replace('›', `<u class="${S.mute ? '' : 'on'}"></u>`)}${row('mh', A.icon('mall'), '装到手机桌面', '全屏，断网也能玩')}${row('mb', A.icon('box'), '备份存档', '换手机前存一份')}</div>`, on: k => {
       k.querySelector('#mn').textContent = (S.name || '神秘') + '店长';
       const go = (id, f) => k.querySelector(id).onclick = () => { sfx.tap(); close(); f(); };
       go('#mp', () => shop('pay')); go('#mi', () => shop('item')); go('#mk', () => shop('skin')); go('#ma', album); go('#mb', backup); if (S.day) go('#mj', jobs);
       go('#mh', () => open({ soft: 1, html: `${X}<h2>装到手机桌面</h2>${HOME}<button class="btn" data-x>知道了</button>` }));
-      k.querySelector('#ms').onclick = () => { S.mute = !S.mute; k.querySelector('#ms u').classList.toggle('on', !S.mute); sfx.coin(); save(); };
+      k.querySelector('#ms').onclick = () => { S.mute = sfx.mute = !S.mute; k.querySelector('#ms u').classList.toggle('on', !S.mute); sfx.merge(3); save(); };
     } });
   }
   // ---------- 钻石小铺：充值是个玩笑，没有任何真的付款，点了就送 ----------
@@ -435,7 +419,7 @@
       const poor = () => { sfx.no(); toast('钻石不够', '去充值', () => { if (cur && cur.shop) { tab = 'pay'; draw(k); } else shop('pay'); }); };
       k.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
         const p = D.SHOP.find(x => x.id === b.dataset.i), r = C.buyItem(S, p.id); if (r.err === 'gem') return poor(); if (r.err) { sfx.no(); toast(r.err); return; }
-        sfx.merge(7); toast(`${p.name}：${p.desc}`); refresh(); const y = k.scrollTop; draw(k); k.scrollTop = y; (r.at || []).forEach(i => { anim(i, 'pop'); sparkle(i); });
+        sfx.ready(); toast(`${p.name}：${p.desc}`); refresh(); const y = k.scrollTop; draw(k); k.scrollTop = y; (r.at || []).forEach(i => { anim(i, 'pop'); sparkle(i); });
       });
       k.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
         const p = D.SKINS.find(x => x.id === b.dataset.s), had = S.skins[p.id]; if (!C.wear(S, p.id)) return poor();
@@ -467,7 +451,7 @@
       k.querySelector('#sr').onclick = () => {
         let s; try { s = C.revive(b64.de(t.value), now()); } catch (e) { m.textContent = '这段存档不完整，再复制一次试试'; return; }
         if (!sure) { sure = true; m.textContent = `存档：${s.name || '神秘'}店长，${s.lv} 级。会覆盖现在的进度，再点一次「恢复」确认`; return; }
-        S = s; A.me = S.skin; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); theme(); refresh(); if (document.body.classList.contains('m')) drawStreet(); toast('欢迎回来');
+        S = s; sfx.mute = S.mute; A.me = S.skin; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); theme(); refresh(); if (document.body.classList.contains('m')) drawStreet(); toast('欢迎回来');
       };
     } });
   }
