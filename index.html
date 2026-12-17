@@ -77,6 +77,9 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 .it.pop>img{animation:pop .32s cubic-bezier(.3,1.6,.5,1)}
 .it.tap>img{animation:squash .22s}
 .it.hit>img{animation:shake .3s}
+.it.near>img{position:relative;animation:shake .34s infinite}
+.it.open::before{content:"";position:absolute;inset:0;border-radius:12px;background:#ffd84f;box-shadow:0 0 0 3px #fff3b0,0 0 14px 5px #ffc83d}
+.it.near{z-index:3}
 .it.tip>img{animation:wig .6s 2}
 
 /* 底栏 */

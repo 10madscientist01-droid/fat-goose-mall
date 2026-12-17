@@ -23,10 +23,11 @@
       const row = Math.floor(i / W), [c, l] = loot[(i * 5) % loot.length];
       b[i] = { k: 'x', hp: row < 6 ? 1 : row === 6 ? 2 : 3, c, l, id: uid++ };
     }
-    b[10] = { k: 'g', c: 'd', id: uid++ };
-    b[16] = item('d', 1); b[18] = item('d', 1);
+    // 紧贴箱子开局，这样教学里的第一次合成就能震开一个箱子
+    b[17] = { k: 'g', c: 'd', id: uid++ };
+    b[23] = item('d', 1); b[25] = item('d', 1);
     const s = { v: 1, name: '', b, en: 100, enT: now, coin: 0, xp: 0, lv: 1, gl: { d: 1 }, ul: { d: 1 }, task: 0,
-      orders: [], seen: { d1: 1 }, store: [], slots: 4, inbox: [], tut: 0, teaT: 0, last: now, mute: false, n: { merge: 0, order: 0 } };
+      orders: [], seen: { d1: 1 }, store: [], slots: 4, inbox: [], tut: 0, teaT: 0, last: now, mute: false, n: { merge: 0, order: 0, box: 0 } };
     s.orders = [{ g: 'student', need: ['d2'], coin: 12, xp: 8 }, { g: 'office', need: ['d3'], coin: 18, xp: 10 }, { g: 'granny', need: ['d2', 'd3'], coin: 26, xp: 14 }];
     return s;
   }
@@ -62,17 +63,25 @@
     const gen = s.b[i];
     if (!gen || gen.k !== 'g') return { err: 'none' };
     if (s.en < 1) return { err: 'energy' };
-    const to = nearEmpty(s, i);
+    const first = s.tut === 0 && !s.b[24]; // 第一次掉落固定在箱子正上方
+    const to = first ? 24 : nearEmpty(s, i);
     if (to < 0) return { err: 'full' };
     const t = D.DROPS[s.gl[gen.c] - 1];
     let r = Math.random(), l = 0;
     while (l < t.length - 1 && (r -= t[l]) > 0) l++;
     while (!t[l]) l++;
+    if (first) l = 0;
     s.en--; const it = s.b[to] = item(gen.c, l + 1);
     return { to, it, fresh: see(s, it) };
   }
 
   const canMerge = (a, b) => !!a && !!b && a !== b && a.k === 'i' && b.k === 'i' && a.c === b.c && a.l === b.l && a.l < maxL(a.c);
+
+  // 合成会波及的箱子：上下左右四格，斜着不算
+  function boxesBy(s, b) {
+    const col = b % W;
+    return [b - W, b + W, col > 0 ? b - 1 : -1, col < W - 1 ? b + 1 : -1].filter(n => s.b[n] && s.b[n].k === 'x');
+  }
 
   function move(s, a, b) {
     const x = s.b[a], y = s.b[b];
@@ -83,12 +92,9 @@
     const it = item(x.c, x.l + 1);
     s.b[a] = null; s.b[b] = it; s.n.merge++;
     const out = { type: 'merge', it, opened: [], hit: [], bonus: null, fresh: see(s, it) };
-    const col = b % W;
-    for (const n of [b - W, b + W, col > 0 ? b - 1 : -1, col < W - 1 ? b + 1 : -1]) {
+    for (const n of boxesBy(s, b)) {
       const c = s.b[n];
-      if (c && c.k === 'x') {
-        if (--c.hp <= 0) { const ni = s.b[n] = item(c.c, c.l); see(s, ni); out.opened.push(n); } else out.hit.push(n);
-      }
+      if (--c.hp <= 0) { const ni = s.b[n] = item(c.c, c.l); see(s, ni); out.opened.push(n); s.n.box++; } else out.hit.push(n);
     }
     if (bag(it.c) && it.l >= 4 && Math.random() < 0.16) {
       const e = nearEmpty(s, b);
@@ -221,7 +227,7 @@
     s.slots = Math.min(12, Math.max(4, s.slots));
     s.task = Math.min(D.FLOORS.length * 4, Math.floor(num(o.task, 0)));
     s.mute = !!o.mute;
-    s.n = { merge: num(o.n && o.n.merge, 0), order: num(o.n && o.n.order, 0) };
+    s.n = { merge: num(o.n && o.n.merge, 0), order: num(o.n && o.n.order, 0), box: num(o.n && o.n.box, 0) };
     for (const c of ['d', 'p', 't']) if (o.gl && o.gl[c]) { s.gl[c] = Math.min(6, Math.max(1, o.gl[c] | 0)); s.ul[c] = num(o.ul && o.ul[c], s.lv); }
     s.seen = {};
     for (const k in o.seen || {}) if (okC(k[0], +k.slice(1))) s.seen[k] = o.seen[k] === 2 ? 2 : 1;
@@ -232,7 +238,7 @@
     return s;
   }
 
-  g.GC = { W, H, N, REGEN, TEA_CD, fresh, revive, enMax, regen, offline, produce, canMerge, move, use, sell, unsell, sellPrice, stash, unstash, slotCost, buySlot,
+  g.GC = { W, H, N, REGEN, TEA_CD, fresh, revive, enMax, regen, offline, produce, canMerge, boxesBy, move, use, sell, unsell, sellPrice, stash, unstash, slotCost, buySlot,
     have, deliver, makeOrder, upgrade, taskInfo, renovate, drainInbox, teaReady, freeTea, hint, xpNeed, maxL, bag, code, value };
   if (typeof module !== 'undefined') module.exports = g.GC;
 })(typeof window !== 'undefined' ? window : globalThis);

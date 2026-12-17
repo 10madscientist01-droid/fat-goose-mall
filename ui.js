@@ -147,7 +147,7 @@
     const put = (img, title, sub, lv) => { if (img) { const i = el('<img alt="">'); i.src = img; b.append(i); } const t = el('<div class="tx"></div>'); if (title) { const h = el('<b></b>'); h.textContent = title; t.append(h); } const p = el('<span></span>'); if (lv) { const m = el('<em></em>'); m.textContent = lv; p.append(m); } p.append(sub); t.append(p); b.append(t); return t; };
     const btn = (html, cls, fn) => { const x = el(`<button class="btn ${cls}">${html}</button>`); x.onclick = fn; b.append(x); };
     if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut < 4 ? TUT[S.tut] : D.TIPS[tipN % D.TIPS.length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
-    if (it.k === 'x') return put(srcOf(it), '没拆的快递', it.hp > 1 ? `在旁边合成 ${it.hp} 次就能打开` : '在旁边合成一次就能打开');
+    if (it.k === 'x') return put(srcOf(it), '没拆的快递', `在紧挨着它的格子里合成 ${it.hp} 次就打开，斜着不算`);
     if (it.k === 'g') {
       const ch = D.CHAINS[it.c], l = S.gl[it.c], cost = D.GEN_COST[l - 1];
       put('', ch.gen, '点它出' + ch.name + '材料', l + '级');
@@ -178,7 +178,9 @@
   // ---------- 触摸 ----------
   const cellAt = e => { const r = lay.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / c), y = Math.floor((e.clientY - r.top) / c); return x < 0 || y < 0 || x >= C.W || y >= C.H ? -1 : y * C.W + x; };
   const inBox = (e, q) => { const r = $(q).getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
-  let overEl = null;
+  let overEl = null, lit = [];
+  // 拖到能合成的位置时，让会被震到的箱子晃起来；这次就能打开的还会发亮
+  const light = at => { lit.forEach(e => e.classList.remove('near', 'open')); lit = at < 0 ? [] : C.boxesBy(S, at).map(i => { const e = els.get(S.b[i].id); e.classList.add('near'); if (S.b[i].hp === 1) e.classList.add('open'); return e; }); };
   board.addEventListener('pointerdown', e => {
     if (drag || e.button) return; const i = cellAt(e); lastAct = now(); if (i < 0) return;
     const it = S.b[i]; if (!it) { sel = -1; sync(); info(); return; }
@@ -190,12 +192,12 @@
     if (!drag.on) { if (Math.hypot(dx, dy) < 7) return; drag.on = true; x.classList.add('drag'); sel = -1; selBox.style.display = 'none'; }
     const [a, b] = xy(drag.i); x.style.transform = `translate3d(${a + dx}px,${b + dy}px,0)`;
     const t = cellAt(e), o = t >= 0 && C.canMerge(S.b[drag.i], S.b[t]) ? els.get(S.b[t].id) : null;
-    if (o !== overEl) { overEl && overEl.classList.remove('over'); o && o.classList.add('over'); overEl = o; }
+    if (o !== overEl) { overEl && overEl.classList.remove('over'); o && o.classList.add('over'); overEl = o; light(o ? t : -1); }
     $('#store').classList.toggle('over', S.b[drag.i].k === 'i' && inBox(e, '#store'));
   });
   const end = e => {
     if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null; lastAct = now();
-    overEl && overEl.classList.remove('over'); overEl = null; $('#store').classList.remove('over');
+    overEl && overEl.classList.remove('over'); overEl = null; light(-1); $('#store').classList.remove('over');
     const x = els.get(d.id); x && x.classList.remove('drag');
     if (e.type === 'pointercancel') return refresh();
     if (!d.on) return tap(d.i);
@@ -206,10 +208,12 @@
     const t = cellAt(e); if (t < 0) return refresh();
     const r = C.move(S, d.i, t);
     if (r.type === 'merge') {
-      sfx.merge(r.it.l); sel = t; if (S.tut === 1) S.tut = 2;
+      sfx.merge(r.it.l); sel = t; if (S.tut === 1) { S.tut = 2; sel = -1; } // 教学时底部留给提示语
       refresh(); anim(t, 'pop'); sparkle(t);
       if (r.opened.length) { setTimeout(sfx.box, 90); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); } r.hit.forEach(i => anim(i, 'hit'));
       if (r.bonus != null) flyIn(r.bonus, t);
+      if (r.opened.length && S.n.box === r.opened.length) toast('箱子开了！在箱子旁边合成，就能拆快递');
+      else if (!S.n.box && !r.hit.length && S.n.merge % 4 === 2 && S.b.some(x => x && x.k === 'x')) toast('挪到箱子旁边再合成，就能拆快递');
       if (r.fresh && C.bag(r.it.c) && r.it.l >= 5) found(C.code(r.it));
     } else { if (r.type !== 'none') { sel = t; sfx.tap(); } refresh(); }
   };
@@ -223,7 +227,7 @@
       const r = C.produce(S, i); sel = i;
       if (r.err === 'energy') { sfx.no(); refresh(); return noEnergy(); }
       if (r.err === 'full') { sfx.no(); toast('棋盘满了，先合一合、卖一卖'); return refresh(); }
-      sfx.tap(); if (S.tut === 0) S.tut = 1; refresh(); anim(i, 'tap'); flyIn(r.to, i); return;
+      sfx.tap(); if (S.tut === 0) S.tut = 1; if (S.tut < 2) sel = -1; refresh(); anim(i, 'tap'); flyIn(r.to, i); return;
     }
     if (sel === i && it.k === 'i' && D.CHAINS[it.c].use) return useIt(i);
     sel = i; tone(520, .05, 'triangle', .08); sync(); info(); anim(i, it.k === 'x' ? 'hit' : 'tap');
@@ -360,7 +364,7 @@
   }
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
   let hid = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = 1; save(); } else if (hid) { hid = 0; if (drag) { drag = null; sync(true); } back(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = 1; save(); } else if (hid) { hid = 0; if (drag) { drag = null; light(-1); sync(true); } back(); } });
   addEventListener('pagehide', save);
   setInterval(() => {
     if (document.hidden) return; C.regen(S, now()); top();
