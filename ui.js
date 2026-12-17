@@ -45,17 +45,17 @@
   // ---------- 棋盘 ----------
   const els = new Map();
   let sel = -1, drag = null, lastAct = now();
-  const srcOf = it => A.item(it.k === 'g' ? 'g' + it.c : it.k === 'x' ? 'x' + it.hp : it.c + it.l);
+  const srcOf = it => A.item(it.k === 'w' ? 'gd' : it.k === 'g' ? 'g' + it.c : it.k === 'x' ? 'x' + it.hp : it.c + it.l);
   function sync(snap) {
     const live = new Set(), want = new Set(S.orders.flatMap(o => o.need)), mark = new Set();
-    S.orders.forEach(o => C.have(S, o.need).forEach(i => i >= 0 && mark.add(i)));
+    const used = new Set(); S.orders.forEach(o => { const h = C.have(S, o.need); h.forEach(i => i >= 0 && mark.add(i)); if (h[0] < 0) C.mats(S, o.need[0], false, used).forEach(i => i >= 0 && mark.add(i)); });
     S.b.forEach((it, i) => {
       if (!it) return; live.add(it.id);
       let e = els.get(it.id);
       if (!e) { e = el('<div class="it"><img alt=""></div>'); if (it.k === 'g') e.append(el('<i></i>')); e.style.transform = tf(i); lay.append(e); els.set(it.id, e); }
       const img = e.firstChild, src = srcOf(it); if (e.k !== src) { img.src = src; e.k = src; }
       if (!(drag && drag.on && drag.id === it.id)) { if (snap) e.style.transition = 'none'; e.style.transform = tf(i); if (snap) { e.offsetWidth; e.style.transition = ''; } }
-      e.classList.toggle('x', it.k === 'x'); e.classList.toggle('gen', it.k === 'g'); e.classList.toggle('want', mark.has(i));
+      e.classList.toggle('x', it.k === 'x'); e.classList.toggle('gen', it.k === 'g' || it.k === 'w'); e.classList.toggle('tbl', it.k === 'w'); e.classList.toggle('want', mark.has(i));
       if (it.k === 'g') { const cost = C.genCost(S, it.c); e.lastChild.textContent = S.gl[it.c]; e.classList.toggle('up', !!cost && S.coin >= cost); }
     });
     for (const [id, e] of els) if (!live.has(id)) { e.remove(); els.delete(id); }
@@ -109,14 +109,16 @@
       const ok = C.have(S, o.need), all = ok.every(x => x >= 0), sig = o.g + o.need + o.coin;
       let e = odEls[i];
       if (!e || e.sig !== sig) {
-        const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${o.coin}</span></span><div class="desk">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}</div><button class="go">交货</button></div>`);
+        const n = el(`<div class="od${o.vip ? ' vip' : ''}${entering === i ? ' in' : ''}"><button class="g" aria-label="和顾客说话"><img alt=""></button><span class="pay">${A.icon('coin')}<span>${o.coin}</span></span><div class="desk cr">${o.need.map(k => `<button class="nd" data-k="${k}" aria-label="${meta(k).name}"><img alt="" src="${A.item(k)}"></button>`).join('')}<button class="mt" aria-label="看配方">${C.recipe(o.need[0]).map(k => `<i><img alt="${meta(k).name}" src="${A.item(k)}"></i>`).join('')}</button></div><button class="go">交货</button><button class="mk"><img alt="" src="${A.item(o.need[0])}">制作</button></div>`);
         n.sig = sig; if (e) e.replaceWith(n); else $('#orders').append(n); odEls[i] = e = n;
         n.querySelector('.g').onclick = () => { const G = D.GUESTS.find(x => x.id === o.g); const ls = (D.MALLS[S.cur].lines || {})[o.g] || G.lines; sfx.honk(); say(n, G.name, ls[Math.floor(Math.random() * ls.length)]); };
         n.querySelector('.go').onclick = () => give(i);
-        n.querySelectorAll('.nd').forEach(b => b.onclick = () => howto(b.dataset.k));
+        n.querySelector('.mk').onclick = () => make(o.need[0]);
+        n.querySelectorAll('.nd').forEach(b => b.onclick = () => howto(b.dataset.k)); n.querySelector('.mt').onclick = () => howto(o.need[0]);
       }
       const gi = e.querySelector('.g img'), src = A.gooseUri(o.g, all ? 'happy' : ''); if (gi.k !== src) { gi.src = src; gi.k = src; }
-      e.classList.toggle('ok', all);
+      const mm = !all ? C.mats(S, o.need[0]) : []; e.classList.toggle('ok', all); e.classList.toggle('can', mm.length > 0 && mm.every(x => x >= 0));
+      e.querySelectorAll('.mt i').forEach((b, q) => b.classList.toggle('on', mm[q] >= 0));
       e.querySelectorAll('.nd').forEach((b, q) => { const t = b.querySelector('.ic'); if (ok[q] >= 0 && !t) b.append(el(A.icon('check'))); else if (ok[q] < 0 && t) t.remove(); });
     });
   }
@@ -127,6 +129,16 @@
     const R0 = $('#app').getBoundingClientRect(), r = at.getBoundingClientRect();
     b.style.left = Math.max(8, Math.min(R0.width - b.offsetWidth - 8, r.left - R0.left + r.width / 2 - b.offsetWidth / 2)) + 'px'; b.style.top = r.bottom - R0.top + 6 + 'px';
     clearTimeout(sayT); sayT = setTimeout(() => b.remove(), 2600);
+  }
+  // 在制作台上做一件成品：材料飞进制作台，包跳出来
+  function make(k, up) {
+    const at = C.mats(S, k, up), ti = S.b.findIndex(x => x && x.k === 'w'), te = ti >= 0 && els.get(S.b[ti].id), src = at.map(i => i >= 0 && els.get(S.b[i].id)), img = at.map(i => i >= 0 && srcOf(S.b[i]));
+    if (te) src.forEach((e, q) => e && fly(img[q], e, te, 1, c));
+    const r = C.craft(S, k, up); if (!r) { sfx.no(); toast('材料还不够'); refresh(); return false; }
+    lastAct = now(); sel = -1; refresh(); if (te) anim(ti, 'hit');
+    const e = els.get(r.it.id); if (e && !calm && te) { e.style.visibility = 'hidden'; setTimeout(() => { e.style.visibility = ''; flyIn(r.at, S.b.findIndex(x => x && x.k === 'w')); anim(r.at, 'pop'); sparkle(r.at); }, 420); }
+    sfx.box(); setTimeout(() => sfx.merge(7), 420); if (r.bonus != null) flyIn(r.bonus, r.at);
+    if (r.fresh && S.tut >= 4) found(k); return true;
   }
   let busy = false;
   function give(i) {
@@ -142,23 +154,27 @@
 
   // ---------- 底部信息栏 ----------
   let tipN = Math.floor(Math.random() * 6);
-  const TUT = ['点一下缝纫机，它会掉出材料', '把两个一样的拖到一起，合成新东西', '顾客要的东西齐了，点绿色「交货」', '金币够了，点左边去装修商场'];
+  const TUT = ['点一下皮料架，它会掉出皮料', '把两块一样的皮料拖到一起，合成下一级', '顾客要的包旁边，小图标就是它的材料', '金币够了，点左边去装修商场'];
+  const tips = () => D.TIPS.concat(D.SKINS.find(x => x.id === S.skin).lines);
   function info() {
     const b = $('#info'), it = S.b[sel]; b.textContent = '';
     const put = (img, title, sub, lv) => { if (img) { const i = el('<img alt="">'); i.src = img; b.append(i); } const t = el('<div class="tx"></div>'); if (title) { const h = el('<b></b>'); h.textContent = title; t.append(h); } const p = el('<span></span>'); if (lv) { const m = el('<em></em>'); m.textContent = lv; p.append(m); } p.append(sub); t.append(p); b.append(t); return t; };
     const btn = (html, cls, fn) => { const x = el(`<button class="btn ${cls}">${html}</button>`); x.onclick = fn; b.append(x); };
-    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && C.taskInfo(S) && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut < 4 ? TUT[S.tut] : D.TIPS[tipN % D.TIPS.length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
+    if (!it) { const t = put(A.gooseUri('keeper'), '', S.tut === 3 && C.taskInfo(S) && S.coin < C.taskInfo(S).cost ? '继续接单，攒够金币就能装修商场' : S.tut === 2 && S.orders.some(o => C.have(S, o.need)[0] >= 0) ? '做好啦，点绿色「交货」' : S.tut === 2 && S.orders.some(o => C.mats(S, o.need[0]).every(x => x >= 0)) ? '材料齐了，点黄色「制作」' : S.tut < 4 ? TUT[S.tut] : tips()[tipN % tips().length]); t.style.fontSize = '15px'; t.style.color = 'var(--k)'; return; }
     if (it.k === 'x') return put(srcOf(it), '没拆的快递', `在紧挨着它的格子里合成 ${it.hp} 次就打开，斜着不算`);
+    if (it.k === 'w') { put('', '制作台', C.tableSlots(S) < 3 ? '两种材料做一个包' : '三种材料做一个包'); btn('看配方', 'g', bench); return; }
     if (it.k === 'g') {
       const ch = D.CHAINS[it.c], l = S.gl[it.c], cost = C.genCost(S, it.c);
-      put('', ch.gen, '点它出' + ch.name + '材料', l + '级');
+      put('', ch.gen, '只出' + ch.name, l + '级');
       if (cost) btn(`<span>升级<br>${cost}</span>`, S.coin >= cost ? 'g' : 'no', () => { if (C.upgrade(S, it.c)) { sfx.win(); anim(sel, 'pop'); toast(`${ch.gen}升到 ${l + 1} 级，掉的材料更好了`); refresh(); } else { sfx.no(); toast(`还差 ${cost - S.coin} 金币`); } });
       return;
     }
     const k = C.code(it), m = meta(k), i = sel;
-    put('', m.name, m.desc, m.l === C.maxL(it.c) ? '顶级' : m.l + '级');
+    const who = C.canCut(S, it) && S.orders.find(o => C.have(S, o.need)[0] < 0 && C.recipe(o.need[0]).includes(k));
+    put('', m.name, who ? `做${meta(who.need[0]).name}要用` : m.desc, m.ch.goods ? '成品' : m.l === C.maxL(it.c) ? '顶级' : m.l + '级');
+    if (C.canCut(S, it)) btn('拆开', 'w', () => { const r = C.cut(S, i); if (r.err) { sfx.no(); toast('棋盘满了，没地方放'); return; } sfx.box(); sel = -1; refresh(); flyIn(r.at[1], i); r.at.forEach(x => anim(x, 'pop')); toast(`拆成了两个${meta(it.c + (it.l - 1)).name}`); });
     if (m.ch.use) btn(m.ch.use === 'energy' ? `<span>喝掉<br>+${m.ch.val[m.l - 1]}</span>` : `<span>收下<br>+${m.ch.val[m.l - 1]}</span>`, 'g', () => useIt(i));
-    else btn(`<span>卖掉<br>+${C.sellPrice(it)}</span>`, 'w', () => {
+    else btn(`<span>卖掉<br>+${C.sellPrice(S, it)}</span>`, 'w', () => {
       const e = els.get(it.id), r = C.sell(S, i); if (!r) return; fly(COIN, e, $('#coin'), 2, 24); sfx.coin(); sel = -1; refresh();
       toast(`卖掉了${m.name}`, '撤销', () => { if (C.unsell(S, r)) { refresh(); toast('拿回来了'); } });
     });
@@ -203,7 +219,7 @@
     if (e.type === 'pointercancel') return refresh();
     if (!d.on) return tap(d.i);
     if (inBox(e, '#store')) {
-      if (C.stash(S, d.i)) { sfx.box(); toast('已放进仓库'); } else { sfx.no(); toast(S.b[d.i].k === 'g' ? '工作台不能收进仓库' : '仓库满了'); }
+      if (C.stash(S, d.i)) { sfx.box(); toast('已放进仓库'); } else { sfx.no(); toast(S.b[d.i].k !== 'i' ? '工作台不能收进仓库' : '仓库满了'); }
       return refresh();
     }
     const t = cellAt(e); if (t < 0) return refresh();
@@ -212,10 +228,9 @@
       sfx.merge(r.it.l); sel = t; if (S.tut === 1) { S.tut = 2; sel = -1; } // 教学时底部留给提示语
       refresh(); anim(t, 'pop'); sparkle(t);
       if (r.opened.length) { setTimeout(sfx.box, 90); r.opened.forEach(i => { anim(i, 'pop'); sparkle(i); }); } r.hit.forEach(i => anim(i, 'hit'));
-      if (r.bonus != null) flyIn(r.bonus, t);
       if (r.opened.length && S.n.box === r.opened.length) toast('箱子开了！在箱子旁边合成，就能拆快递');
       else if (!S.n.box && !r.hit.length && S.n.merge % 4 === 2 && S.b.some(x => x && x.k === 'x')) toast('挪到箱子旁边再合成，就能拆快递');
-      if (r.fresh && C.bag(r.it.c) && r.it.l >= 5) found(C.code(r.it));
+      if (r.fresh && C.bag(r.it.c) && r.it.l >= 4) found(C.code(r.it));
     } else { if (r.type !== 'none') { sel = t; sfx.tap(); } refresh(); }
   };
   board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
@@ -224,6 +239,7 @@
 
   function tap(i) {
     const it = S.b[i]; if (!it) return refresh();
+    if (it.k === 'w') { sel = i; tone(520, .05, 'triangle', .08); sync(); info(); anim(i, 'tap'); return S.tut < 3 ? undefined : bench(); }
     if (it.k === 'g') {
       const r = C.produce(S, i); sel = i;
       if (r.err === 'energy') { sfx.no(); refresh(); return noEnergy(); }
@@ -246,25 +262,46 @@
   const queue = f => { Q.push(f); if (!cur) setTimeout(next, 500); };
   function next() { if (cur || !Q.length) return; const o = Q.shift()(); if (o) open(o); else next(); }
   function open(o) {
-    cur = o; const k = $('#card'); k.innerHTML = o.html; k.scrollTop = 0; $('#dlg').classList.add('on'); if (o.snd) sfx[o.snd]();
+    cur = o; const k = $('#card'); k.innerHTML = o.html; $('#dlg').classList.add('on'); if (o.snd) sfx[o.snd]();
     k.style.animation = 'none'; k.offsetWidth; k.style.animation = '';
-    k.querySelectorAll('[data-x]').forEach(b => b.onclick = close); o.on && o.on(k);
+    k.querySelectorAll('[data-x]').forEach(b => b.onclick = close); o.on && o.on(k); k.scrollTop = 0;
   }
   function close() { const o = cur; cur = null; $('#dlg').classList.remove('on'); o && o.end && o.end(); lastAct = now(); setTimeout(next, 120); }
   $('#dlg').onclick = e => { if (e.target.id === 'dlg' && cur && cur.soft) close(); };
   const X = '<button class="x" data-x aria-label="关闭">×</button>';
 
   function found(k) {
-    const m = meta(k), gain = m.l * 5; S.coin += gain; S.seen[k] = 2; save();
+    const m = meta(k), gain = C.recipe(k) ? 10 + C.units(k) : m.l * 5; S.coin += gain; S.seen[k] = 2; save();
     queue(() => ({ snd: 'win', html: `<div class="burst"><img class="hero" alt="" src="${A.item(k)}"></div><h2>${m.name}</h2><p>${m.desc}</p><button class="btn" data-x>${A.icon('coin')}收下 +${gain}</button>`, end: () => { fly(COIN, $('#board'), $('#coin'), 5, 26); top(); } }));
   }
   function noEnergy() {
     const rdy = C.teaReady(S, now());
-    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item('w2')}"><h2>店长累了</h2><p>${rdy ? '喝杯免费奶茶，马上满血复活' : '体力每 15 秒回 1 点\n棋盘上的奶茶也能喝'}</p><button class="btn ${rdy ? 'g' : 'w'}" id="nt">${rdy ? '干杯 +40' : '歇一会儿'}</button>`, on: k => k.querySelector('#nt').onclick = () => { close(); if (rdy) drink(); } });
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item('w2')}"><h2>店长累了</h2><p>${rdy ? '喝杯免费奶茶，马上满血复活' : '体力每 15 秒回 1 点\n棋盘上的奶茶也能喝'}</p><div class="row"><button class="btn ${rdy ? 'g' : 'w'}" id="nt">${rdy ? '干杯 +40' : '歇一会儿'}</button><button class="btn" id="nd">${A.icon('dia')}钻石换体力</button></div>`, on: k => { k.querySelector('#nt').onclick = () => { close(); if (rdy) drink(); }; k.querySelector('#nd').onclick = () => { close(); shop('item'); }; } });
   }
   function drink() { if (C.freeTea(S, now())) { fly(A.item('w2'), $('#tea'), $('#en'), 1, 36); sfx.merge(6); toast('体力 +40'); top(); save(); } else { sfx.no(); toast('下一杯还在做'); } }
   $('#tea').onclick = drink;
+  // 一件成品的配方：要什么、有没有、在哪儿出；齐了就能直接做
+  function rows(k) {
+    const at = C.mats(S, k), ups = C.mats(S, k, true);
+    return C.recipe(k).map((x, q) => {
+      const m = meta(x), it = S.b[at[q]], u = at[q] < 0 && S.b[ups[q]];
+      const note = it ? (C.code(it) === x ? '有了' : '用' + meta(C.code(it)).name + '代替') : u ? '可以用' + meta(C.code(u)).name + '代替' : S.gl[x[0]] ? `${m.ch.gen}出${m.ch.name}，合到 ${m.l} 级` : m.ch.gen + '还没解锁';
+      return `<div class="rw${it ? ' on' : ''}"><img alt="" src="${A.item(x)}"><span><b>${m.name}</b>${note}</span>${it ? A.icon('check') : `<em>${m.l}级</em>`}</div>`;
+    }).join('');
+  }
+  const ready = (k, up) => C.canMake(S, k) && C.mats(S, k, up).every(i => i >= 0);
+  function recipeCard(k) {
+    const m = meta(k), ok = ready(k), up = !ok && ready(k, true);
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(k)}"><h2>${m.name}</h2><p>${m.desc}</p><div class="rc">${rows(k)}</div>${C.canMake(S, k) ? '' : '<p class="note">装修完下一层楼，就能做它了</p>'}<button class="btn ${ok ? 'g' : ''}" id="do">${ok ? '制作' : up ? '用高级材料代替，制作' : '知道了'}</button>`, on: b => b.querySelector('#do').onclick = () => { close(); if (ok || up) make(k, up); } });
+  }
+  // 制作台：所有现在能做的成品
+  function bench() {
+    const want = S.orders.filter(o => C.have(S, o.need)[0] < 0).map(o => o.need[0]), all = Object.keys(D.RECIPES).filter(k => D.MALLS[S.cur].goods.includes(k[0]));
+    const can = all.filter(k => C.canMake(S, k)).sort((a, b) => want.includes(b) - want.includes(a) || ready(b) - ready(a) || C.units(a) - C.units(b)), lock = all.length - can.length;
+    open({ soft: 1, html: `${X}<h2>制作台</h2><p>点一个，看配方和材料</p><div class="bl">${can.map(k => { const at = C.mats(S, k); return `<button data-k="${k}" class="${ready(k) ? 'rd' : ''}"><img alt="" src="${A.item(k)}"><span><b>${meta(k).name}</b>${want.includes(k) ? '<em>顾客在等</em>' : ''}</span>${C.recipe(k).map((x, q) => `<i class="${at[q] >= 0 ? 'on' : ''}"><img alt="${meta(x).name}" src="${A.item(x)}"></i>`).join('')}</button>`; }).join('')}</div>${lock ? `<p class="note">还有 ${lock} 款，继续装修就能解锁</p>` : ''}`, on: b => b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { close(); recipeCard(x.dataset.k); }) });
+  }
   function howto(k) {
+    if (C.recipe(k)) return recipeCard(k);
     const m = meta(k), chain = m.ch.items.slice(0, m.l).map((_, i) => `<div class="cell"><img alt="" src="${A.item(k[0] + (i + 1))}"></div>`).join('');
     open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(k)}"><h2>${m.name}</h2><p>${m.desc}</p><div class="chain"><h3>点${m.ch.gen}出材料，两两合成</h3><div>${chain}</div></div><button class="btn" data-x>知道了</button>` });
   }
@@ -279,25 +316,68 @@
     open({ soft: 1, html: '', on: draw });
   };
   function album() {
-    const CH = D.MALLS.flatMap(m => m.chains), all = CH.reduce((a, x) => a + C.maxL(x), 0), got = Object.keys(S.seen).filter(k => C.bag(k[0])).length;
+    const CH = [...new Set(D.MALLS.flatMap(m => m.chains.concat(m.goods)))], ids = x => D.CHAINS[x].items.map((_, i) => i + 1).filter(l => !(D.CHAINS[x].hide || []).includes(l)).map(l => x + l), all = CH.reduce((a, x) => a + ids(x).length, 0), got = CH.flatMap(ids).filter(k => S.seen[k]).length;
     const draw = k => {
-      k.innerHTML = `${X}<h2>好物图鉴</h2><p>已收集 ${got} / ${all}</p>` + CH.map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div>${D.CHAINS[x].items.map((_, i) => { const id = x + (i + 1), s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
+      k.innerHTML = `${X}<h2>好物图鉴</h2><p>已收集 ${got} / ${all}</p>` + CH.map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div${ids(x).length === 6 ? ' class="six"' : ''}>${ids(x).map(id => { const s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
       k.querySelector('[data-x]').onclick = close;
       k.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
         const id = b.dataset.k, s = S.seen[id];
         if (s === 1) { S.seen[id] = 2; S.coin += 3; b.classList.remove('new'); sfx.coin(); top(); save(); } else sfx.tap();
-        const m = meta(id); k.querySelector('#ad').textContent = s ? `${m.name}：${m.desc}` : '还没见过，继续合成看看';
+        const m = meta(id); k.querySelector('#ad').textContent = s ? `${m.name}：${m.desc}` + (C.recipe(id) ? `\n配方：${C.recipe(id).map(x => meta(x).name).join(' + ')}` : '') : C.recipe(id) ? '还没做过，去制作台试试' : '还没见过，继续合成看看';
       });
     };
     open({ soft: 1, html: '', on: draw });
   }
   const b64 = { en: s => btoa(unescape(encodeURIComponent(s))), de: s => decodeURIComponent(escape(atob(s.trim()))) };
+  // ---------- 设置 ----------
   function menu() {
-    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.gooseUri('keeper')}"><h2 id="mn"></h2><p>合成 ${S.n.merge} 次，接待 ${S.n.order} 位顾客</p><div class="row"><button class="btn" id="ma">${A.icon('book')}图鉴</button><button class="btn w" id="ms">${S.mute ? '打开声音' : '关掉声音'}</button><button class="btn w" id="mh">装到桌面</button><button class="btn w" id="mb">备份存档</button></div>`, on: k => {
+    const row = (id, ic, t, sub) => `<button id="${id}">${ic}<span><b>${t}</b>${sub}</span><em>›</em></button>`, im = k => `<img alt="" src="${A.item(k)}">`;
+    open({ soft: 1, html: `${X}<h2>设置</h2><div class="me"><img alt="" src="${A.gooseUri('keeper', 'happy')}"><span><b id="mn"></b>合成 ${S.n.merge} 次，做了 ${S.n.make || 0} 件\n接待 ${S.n.order} 位顾客</span></div>
+      <button class="top" id="mp">${im('dia')}<span><b>钻石充值</b>体力、道具、新角色</span><i>${S.gem}</i></button>
+      <div class="sl">${row('mi', im('basket'), '钻石兑换', '奶茶、开箱小刀、跑腿篮子')}${row('mk', `<img alt="" src="${A.gooseUri('keeper')}">`, '店长形象', `已解锁 ${Object.keys(S.skins).length} / ${D.SKINS.length}`)}${row('ma', A.icon('book'), '好物图鉴', '见过的东西都在这里')}${row('ms', im('bell'), '声音', '').replace('›', `<u class="${S.mute ? '' : 'on'}"></u>`)}${row('mh', A.icon('mall'), '装到手机桌面', '全屏，断网也能玩')}${row('mb', A.icon('box'), '备份存档', '换手机前存一份')}</div>`, on: k => {
       k.querySelector('#mn').textContent = (S.name || '神秘') + '店长';
-      k.querySelector('#ma').onclick = () => { close(); album(); }; k.querySelector('#mb').onclick = () => { close(); backup(); }; k.querySelector('#mh').onclick = () => { close(); open({ soft: 1, html: `${X}<h2>装到手机桌面</h2>${HOME}<button class="btn" data-x>知道了</button>` }); };
-      k.querySelector('#ms').onclick = e => { S.mute = !S.mute; e.target.textContent = S.mute ? '打开声音' : '关掉声音'; sfx.coin(); save(); };
+      const go = (id, f) => k.querySelector(id).onclick = () => { sfx.tap(); close(); f(); };
+      go('#mp', () => shop('pay')); go('#mi', () => shop('item')); go('#mk', () => shop('skin')); go('#ma', album); go('#mb', backup);
+      go('#mh', () => open({ soft: 1, html: `${X}<h2>装到手机桌面</h2>${HOME}<button class="btn" data-x>知道了</button>` }));
+      k.querySelector('#ms').onclick = () => { S.mute = !S.mute; k.querySelector('#ms u').classList.toggle('on', !S.mute); sfx.coin(); save(); };
     } });
+  }
+  // ---------- 钻石小铺：充值是个玩笑，没有任何真的付款，点了就送 ----------
+  function shop(tab) {
+    const boss = () => D.GIFT.from || '鹅老板';
+    const draw = k => {
+      const list = tab === 'pay' ? `<div class="pays">${D.PAY.map((p, i) => `<button data-p="${i}">${p.tag ? `<u>${p.tag}</u>` : ''}<img alt="" src="${A.item('dia')}"><b>${p.gem}</b><span>${p.name}</span><em>¥${p.yuan}</em></button>`).join('')}</div>`
+        : tab === 'item' ? `<div class="its">${D.SHOP.map(p => `<div><img alt="" src="${A.item(p.icon)}"><span><b>${p.name}</b>${p.desc}</span><button class="btn ${S.gem >= p.gem ? 'g' : 'no'}" data-i="${p.id}">${A.icon('dia')}${p.gem}</button></div>`).join('')}</div>`
+          : `<div class="sks">${D.SKINS.map(p => { const own = S.skins[p.id], on = S.skin === p.id; return `<button data-s="${p.id}" class="${on ? 'on' : own ? 'own' : ''}"><img alt="" src="${A.skinUri(p.id, on ? 'happy' : '')}"><b>${p.name}</b><em>${on ? '使用中' : own ? '换上' : A.icon('dia') + p.gem}</em></button>`; }).join('')}</div>`;
+      k.innerHTML = `${X}<h2>钻石小铺</h2><p class="gm">${A.icon('dia')}<b>${S.gem}</b></p><div class="tabs">${[['pay', '充值'], ['item', '兑换'], ['skin', '角色']].map(([id, t]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${t}</button>`).join('')}</div>${list}${tab === 'pay' && S.saved ? `<p class="note">${'已经帮你省下 ¥' + S.saved}</p>` : ''}`;
+      k.querySelector('[data-x]').onclick = close;
+      k.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; sfx.tap(); draw(k); k.scrollTop = 0; });
+      k.querySelectorAll('[data-p]').forEach(b => b.onclick = () => order(k, +b.dataset.p));
+      const poor = () => { sfx.no(); toast('钻石不够', '去充值', () => { if (cur && cur.shop) { tab = 'pay'; draw(k); } else shop('pay'); }); };
+      k.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+        const p = D.SHOP.find(x => x.id === b.dataset.i), r = C.buyItem(S, p.id); if (r.err === 'gem') return poor(); if (r.err) { sfx.no(); toast(r.err); return; }
+        sfx.merge(7); toast(`${p.name}：${p.desc}`); refresh(); const y = k.scrollTop; draw(k); k.scrollTop = y; (r.at || []).forEach(i => { anim(i, 'pop'); sparkle(i); });
+      });
+      k.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+        const p = D.SKINS.find(x => x.id === b.dataset.s), had = S.skins[p.id]; if (!C.wear(S, p.id)) return poor();
+        A.me = S.skin; had ? sfx.tap() : sfx.win(); if (!had) confetti(); toast(had ? `换上了${p.name}` : `解锁了${p.name}`); refresh(); if (document.body.classList.contains('m') && !$('#view').classList.contains('st')) drawMall(); const y = k.scrollTop; draw(k); k.scrollTop = y;
+      });
+    };
+    const order = (k, i) => {
+      const p = D.PAY[i]; sfx.tap();
+      k.innerHTML = `${X}<h2>确认订单</h2><div class="bill"><p>商品<b>${p.name}</b></p><p>钻石<b>${p.gem}</b></p><p>应付<b>¥${p.yuan}.00</b></p></div><div class="row"><button class="btn w" id="pb">返回</button><button class="btn g" id="pg">去支付 ¥${p.yuan}</button></div>`; k.scrollTop = 0;
+      k.querySelector('[data-x]').onclick = close; k.querySelector('#pb').onclick = () => draw(k);
+      k.querySelector('#pg').onclick = () => {
+        C.pay(S, i); save(); const me = cur; // 先到账，中途关掉也不会少
+        k.innerHTML = `<div class="wt"><img alt="" src="${A.gooseUri('keeper')}"></div><h2>正在跳转支付…</h2><p>大鹅正在跑去收银台</p>`;
+        setTimeout(() => {
+          if (cur !== me) return; sfx.win(); confetti();
+          k.innerHTML = `<div class="burst"><img class="hero s" alt="" src="${A.item('dia')}"></div><h2>不用付啦</h2><p id="bs"></p><div class="bill"><p>应付<b><s>¥${p.yuan}.00</s></b></p><p>实付<b>¥0.00</b></p></div><button class="btn" id="pk">${A.icon('dia')}收下 +${p.gem}</button>`;
+          k.querySelector('#bs').textContent = `${boss()}替你付过了，钻石直接拿走`; k.querySelector('#pk').onclick = () => { sfx.coin(); draw(k); };
+        }, 1500);
+      };
+    };
+    open({ soft: 1, shop: 1, html: '', on: draw });
   }
   $('#menu').onclick = menu;
   function backup() {
@@ -308,7 +388,7 @@
       k.querySelector('#sr').onclick = () => {
         let s; try { s = C.revive(b64.de(t.value), now()); } catch (e) { m.textContent = '这段存档不完整，再复制一次试试'; return; }
         if (!sure) { sure = true; m.textContent = `存档：${s.name || '神秘'}店长，${s.lv} 级。会覆盖现在的进度，再点一次「恢复」确认`; return; }
-        S = s; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); theme(); refresh(); if (document.body.classList.contains('m')) drawStreet(); toast('欢迎回来');
+        S = s; A.me = S.skin; opened = true; sel = -1; shown = -1; odEls.splice(0).forEach(x => x.remove()); close(); theme(); refresh(); if (document.body.classList.contains('m')) drawStreet(); toast('欢迎回来');
       };
     } });
   }
@@ -378,7 +458,7 @@
   function intro() {
     const G = D.GIFT;
     const name = () => open({ html: `<img class="hero" alt="" src="${A.gooseUri('keeper', 'happy')}"><h2>肥鹅购物广场</h2><p id="hi"></p><input id="nm" maxlength="8" placeholder="店长怎么称呼？" autocomplete="off" aria-label="店长名字"><button class="btn" id="st">开门营业</button>`, on: k => {
-      k.querySelector('#hi').textContent = (G.from ? G.from + '送你一栋楼。\n' : '') + '这栋旧楼归你管了。合成包包，招待肥鹅，把它一层层变回全城最热闹的商场。';
+      k.querySelector('#hi').textContent = (G.from ? G.from + '送你一栋楼。\n' : '') + '这栋旧楼归你管了。备好材料，做出包包，招待肥鹅，把它一层层变回全城最热闹的商场。';
       const n = k.querySelector('#nm'); n.value = G.to; k.querySelector('#st').onclick = () => { S.name = n.value.trim().slice(0, 8); n.blur(); opened = true; save(); sfx.honk(); close(); refresh(); setTimeout(fit, 300); };
     } });
     if ((/iPhone|iPad|iPod/.test(ua) && !solo && self === top_()) || inWx) open({ html: `<img class="hero s" alt="" src="${A.gooseUri('keeper')}"><h2>先把大鹅装到桌面</h2>${HOME}<button class="btn w" data-x>先在这里玩</button>`, end: name });
@@ -389,6 +469,7 @@
   function back() {
     C.regen(S, now()); away = C.offline(S, now());
     if (away > 0) { const a = away; queue(() => ({ snd: 'coin', html: `<img class="hero s" alt="" src="${A.gooseUri('keeper', 'happy')}"><h2>欢迎回来</h2><p>你不在的时候，商场自己赚了一点</p><button class="btn" data-x>${A.icon('coin')}收下 +${a}</button>`, end: () => fly(COIN, $('#board').clientWidth ? $('#board') : $('#view'), $('#coin'), 6, 26) })); }
+    if (S.news) { delete S.news; queue(() => ({ snd: 'win', html: `<img class="hero s" alt="" src="${A.item('gd')}"><h2>商场添了制作台</h2><p>现在包和鞋都要用材料做。\n你的东西、金币和等级都在，工作台换成了材料台。</p><p class="note">1. 顾客要的包旁边，小图标就是材料\n2. 点工作台出材料，两个一样的合成下一级\n3. 材料齐了，点黄色「制作」</p><button class="btn" data-x>开工</button>` })); }
     refresh();
   }
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
@@ -400,7 +481,7 @@
     if (!cur && !drag && now() - lastAct > 7000 && !document.body.classList.contains('m')) { lastAct = now(); if (S.b[sel] == null) { tipN++; info(); } const h = C.hint(S); if (h) h.forEach(i => anim(i, 'tip')); }
   }, 1000);
 
-  theme(); fit(); if (isNew) { refresh(); intro(); } else back();
+  A.me = S.skin; theme(); fit(); if (isNew) { refresh(); intro(); } else back();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(fit, 50));
   // 自动更新：打开或切回来时检查，新版在后台下载齐了再提醒；不点也没关系，下次打开就是新版
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw/.test(location.search)) && self === top_()) {
