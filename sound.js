@@ -52,6 +52,7 @@
     else if (t === 'P') { hiss({ t: .22, v: .16, f: 2200, to: 6000, q: .6 }); hiss({ at: .24, t: .16, v: .14, f: 5200, to: 2600, q: .6 }); }
     else for (let i = 0; i < 3; i++) { const at = i * .15; osc(1250 + i * 60, { at, t: .12, v: .1, wet: 1 }); osc(210, { at, t: .05, v: .2, to: 130 }); hiss({ at, t: .02, v: .14, f: 3400 }); }
   };
+  GS.fast = () => { if (!ok()) return; hiss({ t: .32, v: .2, f: 900, to: 6500, q: .9 }); for (let i = 0; i < 8; i++) osc(700 + i * 90, { at: i * (.05 - i * .003), t: .04, v: .12 }); mar(note(6), .3, .2, .35); }; // 用加速券：嗖
   GS.done = () => { if (!ok()) return; pop(0, .26); bell(1568, .05, .19, .8); bell(2093, .19, .19, 1); mar(note(5), .19, .2, .5); }; // 做好了：叮咚
   GS.box = () => { if (!ok()) return; hiss({ t: .13, v: .26, f: 1300, to: 4200, q: .7 }); osc(150, { at: .02, t: .09, v: .24, to: 85 }); pop(.14, .24, 1.1); mar(note(4), .18, .18, .3); }; // 撕开快递
   GS.up = () => { if (!ok()) return; for (let i = 0; i < 5; i++) hiss({ at: i * .045, t: .018, v: .2, f: 2400 + i * 260, q: 2 }); [0, 2, 4, 5, 7].forEach((x, i) => mar(note(x), .24 + i * .075, .28, i === 4 ? .8 : .35)); bell(note(9), .62, .12, 1); hiss({ at: .5, t: .6, v: .045, f: 6500, to: 11000, q: .8 }); }; // 台子升级：上紧发条，一路往上
