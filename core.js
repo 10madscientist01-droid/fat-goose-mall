@@ -2,8 +2,8 @@
 (function (g) {
   const D = g.GD || require('./data.js');
   const W = 7, H = 8, N = W * H;
-  const REGEN = 15000;            // 每 15 秒回 1 点体力
-  const TEA_CD = 5 * 60000;       // 免费奶茶间隔
+  const REGEN = 2 * 60000;        // 每 2 分钟回 1 点体力
+  const TEA = [0, 10, 20, 40, 60].map(x => x * 60000); // 每天 5 杯免费奶茶，喝完一杯后等多久才有下一杯，越等越久
   const rnd = n => Math.floor(Math.random() * n);
   const pick = a => a[rnd(a.length)];
   const maxL = c => D.CHAINS[c].items.length;
@@ -15,10 +15,20 @@
   const value = l => Math.round(2.4 * Math.pow(1.93, l - 1));
   // ---- 制作台 ----
   const recipe = k => D.RECIPES[k] || null;
-  const units = k => recipe(k).reduce((a, x) => a + Math.pow(2, x.slice(1) - 1), 0); // 折合多少个 1 级材料
+  const units = k => recipe(k).reduce((a, x) => a + (recipe(x) ? units(x) : Math.pow(2, x.slice(1) - 1)), 0); // 折合多少个 1 级材料（礼盒连里面的衣服一起算）
   const goodValue = k => Math.round(GOOD * Math.pow(units(k), 0.96));
   const GOOD = 4.5;
   const sellPrice = (s, it) => Math.max(1, Math.round((recipe(code(it)) ? goodValue(code(it)) * 0.45 : bag(it.c) ? value(it.l) * 0.3 : 0) * MALL(s).mult));
+  // 制作台：棋盘上 { k:'w', t:种类, l:等级 }，等级就记在台子自己身上
+  const BMAX = 6, benchFor = k => Object.keys(D.BENCH).find(t => (' ' + D.BENCH[t].list + ' ').includes(' ' + k + ' '));
+  const benchLv = (s, t) => { const w = s.b.concat(s.inbox).find(x => x && x.k === 'w' && x.t === t); return w ? w.l : 0; };
+  const perk = l => ({ sell: 5 * (l - 1), save: 4 * (l - 1) }); // 百分比：成品多卖、省下一份材料的机会
+  const sellUp = (s, k) => perk(benchLv(view(s, s.malls && s.malls[home(k)] ? home(k) : s.cur), benchFor(k)) || 1).sell + recipe(k).filter(recipe).reduce((a, x) => a + sellUp(s, x), 0); // 礼盒：做衣服的台子和包装台的加成都算
+  const coinOf = (s, o) => Math.round(o.coin * (1 + sellUp(s, o.need[0]) / 100));
+  const benchTypes = m => D.MALLS[m].benches.concat(D.MALLS[m].floors.filter(f => f.bench).map(f => f.bench));
+  const partsDone = s => benchTypes(s.cur).every(t => benchLv(s, t) >= BMAX); // 这栋楼的台子全满级了，零件没用了，改送钻石
+  const isPart = x => !!x && x.k === 'i' && !!D.CHAINS[x.c].part;
+  function givePart(s, l) { if (partsDone(s)) { s.gem += 5 * l; return { gem: 5 * l }; } s.inbox.push(item('z', l)); return { l }; } // 先进待领，棋盘有空位就放上去
   const xpNeed = lv => Math.round(28 * Math.pow(lv, 1.45));
 
   let uid = 1;
@@ -28,18 +38,20 @@
   function newMall(m) {
     const M = D.MALLS[m], a = M.chains[0], a2 = M.chains[1], b = Array(N).fill(null);
     const loot = [[a, 1], [a2, 2], [a, 1], ['w', 1], [a, 2], ['c', 1], [a2, 3], [a2, 1], ['c', 1], [a, 2], ['w', 1], ['c', 2], [a, 3], [a2, 2]];
+    let tea = 0;
     for (let i = 28; i < N; i++) {
-      const row = Math.floor(i / W), [c, l] = loot[(i * 5) % loot.length];
+      let row = Math.floor(i / W), [c, l] = loot[(i * 5) % loot.length];
+      if (c === 'w' && tea++) [c, l] = [a2, 2]; // 奶茶只放一杯，别让体力来得太快
       b[i] = { k: 'x', hp: row < 6 ? 1 : row === 6 ? 2 : 3, c, l, id: uid++ };
     }
     b[17] = { k: 'g', c: a, id: uid++ };
     b[23] = item(a, 1); b[25] = item(a, 1);
-    b[19] = { k: 'g', c: a2, id: uid++ }; b[15] = { k: 'w', id: uid++ }; b[21] = item(a2, 1); // 第二个材料台、制作台、一个现成材料
+    b[19] = { k: 'g', c: a2, id: uid++ }; b[15] = { k: 'w', t: M.benches[0], l: 1, id: uid++ }; b[21] = item(a2, 1); // 第二个材料台、制作台、一个现成材料
     return { b, store: [], slots: 4, inbox: [], gl: { [a]: 1, [a2]: 1 }, task: 0, orders: [], mx: 0, ml: 1 };
   }
   function fresh(now) {
     const s = Object.assign({ v: 1, name: '', en: 100, enT: now, coin: 0, xp: 0, lv: 1, cur: 0, malls: {},
-      seen: { l1: 1, m1: 1 }, tut: 0, teaT: 0, last: now, mute: false, gem: 0, saved: 0, skin: 'keeper', skins: { keeper: 1 }, n: { merge: 0, order: 0, box: 0 } }, newMall(0));
+      seen: { l1: 1, m1: 1 }, tut: 0, teaT: 0, teaD: 0, teaN: 0, last: now, mute: false, gem: 0, saved: 0, skin: 'keeper', skins: { keeper: 1 }, n: { merge: 0, order: 0, box: 0 } }, newMall(0));
     s.orders = [{ g: 'student', need: ['d3'], coin: 14, xp: 8 }, { g: 'office', need: ['d4'], coin: 18, xp: 10 }, { g: 'granny', need: ['d6'], coin: 22, xp: 13 }];
     return s;
   }
@@ -100,12 +112,17 @@
     let r = Math.random(), l = 0;
     while (l < t.length - 1 && (r -= t[l]) > 0) l++;
     while (!t[l]) l++;
+    { // 顾客正缺的低级材料，这个箱子又很少出：帮一把，免得一直等
+      const lack = s.orders.flatMap(o => have(s, o.need)[0] >= 0 || !recipe(o.need[0]) ? [] : needs(s, o.need[0])).concat(asks(s).flatMap(x => needs(s, x.k))).filter(x => x.at < 0).map(x => x.k).filter(x => x[0] === gen.c && t[+x.slice(1) - 1] > 0 && t[+x.slice(1) - 1] < 0.2);
+      if (lack.length && Math.random() < 0.4) l = Math.min(...lack.map(x => +x.slice(1))) - 1;
+    }
     if (first) l = 0;
     s.en--; const it = s.b[to] = item(gen.c, l + 1);
     return { to, it, fresh: see(s, it) };
   }
 
-  const canMerge = (a, b) => !!a && !!b && a !== b && a.k === 'i' && b.k === 'i' && a.c === b.c && a.l === b.l && a.l < maxL(a.c) && !D.CHAINS[a.c].goods;
+  const onBench = (a, b) => isPart(a) && !!b && b.k === 'w' && a.l === b.l && b.l < BMAX; // 零件装到同级的台子上
+  const canMerge = (a, b) => onBench(a, b) || onBench(b, a) || !!a && !!b && a !== b && a.k === 'i' && b.k === 'i' && a.c === b.c && a.l === b.l && a.l < maxL(a.c) && !D.CHAINS[a.c].goods;
 
   // 合成会波及的箱子：上下左右四格，斜着不算
   function boxesBy(s, b) {
@@ -113,46 +130,90 @@
     return [b - W, b + W, col > 0 ? b - 1 : -1, col < W - 1 ? b + 1 : -1].filter(n => s.b[n] && s.b[n].k === 'x');
   }
 
+  function openBox(s, i) {
+    const x = s.b[i]; let it = item(x.c, x.l); if (isPart(it) && partsDone(s)) it = item('c', 3); // 零件已经没用了就换成金币
+    s.b[i] = it; see(s, it); s.n.box++; return it;
+  }
+  // 快递盲盒：每装修完一层送几个，里面的东西比普通箱子好
+  function blindBox(s) {
+    const r = Math.random(), up = Object.keys(s.gl), [c, l] = r < 0.57 ? [pick(up), 3 + rnd(2)] : r < 0.82 ? ['z', 1 + rnd(3)] : r < 0.86 ? ['w', 2 + rnd(2)] : ['c', 2 + rnd(3)];
+    return { k: 'x', hp: 1, blind: 1, c, l, id: uid++ };
+  }
+  const BLIND = 4, BLIND_EVERY = 15;
   function move(s, a, b) {
     const x = s.b[a], y = s.b[b];
     if (a === b || !x || x.k === 'x') return { type: 'none' };
     if (!y) { s.b[b] = x; s.b[a] = null; return { type: 'move' }; }
     if (y.k === 'x') return { type: 'none' };
+    if ((isPart(x) && y.k === 'w') && !canMerge(x, y)) return { type: 'none', bench: y };
     if (!canMerge(x, y)) { s.b[a] = y; s.b[b] = x; return { type: 'swap' }; }
-    const it = item(x.c, x.l + 1), plain = x.cut || y.cut; // 拆开又合回去的不震箱子，免得反复刷
+    const w = x.k === 'w' ? x : y.k === 'w' ? y : null, it = w ? Object.assign({}, w, { l: w.l + 1 }) : item(x.c, x.l + 1), plain = x.cut || y.cut; // 拆开又合回去的不震箱子，免得反复刷
     s.b[a] = null; s.b[b] = it; s.n.merge++;
-    const out = { type: 'merge', it, opened: [], hit: [], fresh: see(s, it) };
+    const out = { type: 'merge', it, opened: [], hit: [], fresh: w ? false : see(s, it) };
+    if (w) { out.bench = it; if (partsDone(s)) { out.gem = 0; const eat = q => { if (isPart(q)) { out.gem += 3 * Math.pow(2, q.l - 1); return null; } return q; }; s.b = s.b.map(eat); s.store = s.store.filter(eat); s.inbox = s.inbox.filter(eat); s.gem += out.gem; } } // 全满级：剩下的零件换成钻石
     for (const n of plain ? [] : boxesBy(s, b)) {
-      const c = s.b[n];
-      if (--c.hp <= 0) { const ni = s.b[n] = item(c.c, c.l); see(s, ni); out.opened.push(n); s.n.box++; } else out.hit.push(n);
+      if (--s.b[n].hp <= 0) { openBox(s, n); out.opened.push(n); } else out.hit.push(n);
     }
     return out;
   }
 
-  function gift(s, near) { const e = nearEmpty(s, near); if (e < 0) return null; see(s, s.b[e] = item(Math.random() < 0.5 ? 'w' : 'c', 1)); return e; }
+  function gift(s, near) { const e = nearEmpty(s, near); if (e < 0) return null; see(s, s.b[e] = item(Math.random() < 0.2 ? 'w' : 'c', 1)); return e; }
 
   // 制作台一次能放几种材料；这件成品现在做不做得了
   const tableSlots = s => MALL(s).slots || MALL(s).floors.some((f, i) => f.slot && s.task >= (i + 1) * 4) ? 3 : 2;
-  const canMake = (s, k) => !!recipe(k) && recipe(k).length <= tableSlots(s) && recipe(k).every(x => s.gl[x[0]]);
-  const minDrop = (s, c) => drops(s, c).findIndex(x => x > 0) + 1;
-  // 在棋盘上给配方找材料，返回每样的位置（-1 是还缺）。
-  // up：允许用更高级的代替；工作台升级后不再掉的低级材料，总是可以代替，免得凑不出来
-  function mats(s, k, up, used = new Set()) {
-    const R = recipe(k), at = R.map(() => -1);
-    const take = (q, ok) => { let b = -1; s.b.forEach((x, i) => { if (x && x.k === 'i' && x.c === R[q][0] && !used.has(i) && ok(x.l) && (b < 0 || x.l < s.b[b].l)) b = i; }); if (b >= 0) { at[q] = b; used.add(b); } };
-    R.forEach((x, q) => take(q, l => l === +x.slice(1)));
-    R.forEach((x, q) => { if (at[q] < 0 && (up || (s.gl[x[0]] && +x.slice(1) < minDrop(s, x[0])))) take(q, l => l > +x.slice(1)); });
-    return at;
+  const canMake = (s, k) => !local(s, k) ? !!recipe(k) && !!(s.malls || {})[home(k)] && canMake(view(s, home(k)), k) : !!recipe(k) && recipe(k).length <= tableSlots(s) && benchLv(s, benchFor(k)) > 0 && recipe(k).every(x => recipe(x) ? canMake(s, x) : s.gl[x[0]]);
+  // 给配方找材料，返回每样的位置：棋盘格子，或 1000 以上（已经放在台子上），-1 是还缺。级别必须正好，高级的不能代替低级的
+  function mats(s, k, used = new Set()) {
+    const R = recipe(k), wi = s.b.findIndex(x => x && x.k === 'w' && x.t === benchFor(k)), on = wi < 0 ? [] : s.b[wi].in || [];
+    return R.map(r => {
+      let at = on.findIndex((x, n) => code(x) === r && !used.has(1000 * (wi + 1) + n)); if (at >= 0) at += 1000 * (wi + 1);
+      else at = s.b.findIndex((x, i) => x && x.k === 'i' && code(x) === r && !used.has(i));
+      if (at >= 0) used.add(at); return at;
+    });
   }
-  function craft(s, k, up) {
-    if (!canMake(s, k)) return null;
-    const at = mats(s, k, up); if (at.some(i => i < 0)) return null;
-    const used = at.map(i => { const it = s.b[i]; s.b[i] = null; return { i, it }; });
-    const it = s.b[at[0]] = item(k[0], +k.slice(1)); s.n.make = (s.n.make || 0) + 1;
-    return { it, at: at[0], used, fresh: see(s, it), bonus: Math.random() < 0.24 ? gift(s, at[0]) : null };
+  // 一张订单要的所有东西 [{k, at}]。礼盒里的衣服还没做好时，展开成衣服的材料
+  function needs(s, k, used = new Set()) {
+    if (!local(s, k)) return [{ k, at: have(s, [k])[0] }];
+    const at = mats(s, k, used); return recipe(k).flatMap((x, q) => at[q] < 0 && recipe(x) && local(s, x) ? needs(s, x, used) : [{ k: x, at: at[q] }]);
   }
-  // 材料可以拆回两个低一级的，所以合过头也不会浪费
-  const canCut = (s, it) => !!it && it.k === 'i' && it.l > 1 && !!D.CHAINS[it.c].gen;
+  const leaves = (s, k) => recipe(k) && local(s, k) ? recipe(k).flatMap(x => [x, ...leaves(s, x)]) : [];
+  // ---- 楼和楼之间调货：后面的楼里，有的顾客要前面楼的货，回那栋楼做好再送过来 ----
+  const home = k => D.MALLS.findIndex(m => m.goods.includes(k[0])), local = (s, k) => home(k) === s.cur;
+  const view = (s, m) => m === s.cur ? s : Object.assign({}, s, s.malls[m], { cur: m, malls: Object.assign({}, s.malls, { [s.cur]: s }) }); // 站在另一栋楼里看
+  const far = (s, k) => !local(s, k) || recipe(k).some(x => recipe(x) && far(s, x));
+  // 别的楼在等这栋楼的什么货 [{k, m}]
+  function asks(s) {
+    return Object.keys(s.malls).flatMap(m => { const v = view(s, +m), box = s.malls[m].inbox.map(x => x.k === 'i' ? code(x) : ''); return s.malls[m].orders.filter(o => have(v, o.need)[0] < 0).flatMap(o => needs(v, o.need[0])).filter(x => x.at < 0 && recipe(x.k) && local(s, x.k) && !box.includes(x.k)).map(x => ({ k: x.k, m: +m })); });
+  }
+  function send(s, i) { // 调货：送到正在等它的那栋楼
+    const it = s.b[i], q = it && it.k === 'i' && asks(s).find(x => x.k === code(it)); if (!q) return -1;
+    s.b[i] = null; s.malls[q.m].inbox.unshift(it); return q.m;
+  }
+  // ---- 把材料拖到制作台上，凑齐了在台子上做 ----
+  // 台子上的材料 its 是不是配方 k 的一部分（级别要正好，可以还没放齐）
+  function fits(k, its) { const left = recipe(k).slice(); return its.every(x => { const n = left.indexOf(code(x)); if (n < 0) return false; left.splice(n, 1); return true; }); }
+  const listOf = (s, t) => D.BENCH[t].list.split(' ').filter(k => canMake(s, k));
+  const isRaw = x => !!x && x.k === 'i' && !!D.CHAINS[x.c].gen, isMat = x => isRaw(x) || !!x && x.k === 'i' && !!recipe(code(x)) && Object.values(D.RECIPES).some(r => r.includes(code(x))); // 能放上台子的：材料，和可以包进礼盒的成品
+  // 现在台子上的材料正好能做出什么
+  function result(s, w) { const its = w.in || []; return its.length < 2 ? null : listOf(s, w.t).find(k => recipe(k).length === its.length && fits(k, its)) || null; }
+  // 能不能放：'' 可以，full 放满了，none 这张台子用不上，low 级别不够，high 级别太高，mix 和台上的凑不成一样东西
+  function loadErr(s, x, w) {
+    if (!isMat(x) || !w || w.k !== 'w') return 'none';
+    const its = w.in || [], L = listOf(s, w.t); if (its.length >= tableSlots(s)) return 'full';
+    if (L.some(k => fits(k, its.concat(x)))) return '';
+    const near = L.filter(k => recipe(k).some(r => r[0] === x.c)); return !near.length ? 'none' : near.some(k => fits(k, [x])) ? 'mix' : near.some(k => recipe(k).some(r => r[0] === x.c && +r.slice(1) > x.l)) ? 'low' : 'high';
+  }
+  function load(s, a, b) { const x = s.b[a], w = s.b[b], e = loadErr(s, x, w); if (e) return { err: e }; (w.in = w.in || []).push(x); s.b[a] = null; return { ready: result(s, w) }; }
+  function unload(s, b, n) { const w = s.b[b], e = nearEmpty(s, b); if (e < 0 || !w.in || !w.in[n]) return -1; s.b[e] = w.in.splice(n, 1)[0]; return e; }
+  function craft(s, b) {
+    const w = s.b[b], k = w && w.k === 'w' ? result(s, w) : null; if (!k) return null;
+    const to = nearEmpty(s, b); if (to < 0) return { err: 'full' };
+    const used = w.in; w.in = []; const it = s.b[to] = item(k[0], +k.slice(1)); s.n.make = (s.n.make || 0) + 1;
+    let kept = null; if (Math.random() * 100 < perk(w.l).save) { const e = nearEmpty(s, b), x = pick(used.filter(isRaw)); if (e >= 0) { s.b[e] = x; kept = { i: e, it: x }; } } // 好台子省料
+    return { it, k, at: to, used, kept, fresh: see(s, it), bonus: Math.random() < 0.15 ? gift(s, to) : null };
+  }
+  // 材料拆回两个低一级的。用户要求暂时关掉，想恢复就把 CUT 改成 true
+  const CUT = false, canCut = (s, it) => CUT && !!it && it.k === 'i' && it.l > 1 && !!(D.CHAINS[it.c].gen || D.CHAINS[it.c].part);
   function cut(s, i) {
     const it = s.b[i]; if (!canCut(s, it)) return null;
     const e = nearEmpty(s, i); if (e < 0) return { err: 'full' };
@@ -198,32 +259,40 @@
   }
   // 顾客最多要多费料的货（折合多少个 1 级材料）：第一栋看店长等级，后面的楼看这栋楼自己的名气 ml
   const capOf = s => Math.max(8, s.cur ? 8 * Math.pow(1.22, s.ml - 1) : 5.2 * Math.pow(1.175, s.lv - 1));
+  const xpMul = s => MALL(s).xp || MALL(s).mult; // 后面的楼卖得贵，经验不跟着同样涨，免得一直升级、体力用不完
   function makeOrder(s) {
     const busy = s.orders.map(o => o.g);
     const guest = pick(D.GUESTS.filter(x => !busy.includes(x.id) && (x.mall || 0) <= s.cur));
     // 三位顾客里最多一位要高级货
     const hard = !s.orders.some(o => o.hard) && Math.random() < 0.6;
     const M = MALL(s), top = capOf(s), asked = s.orders.flatMap(o => o.need);
-    const all = Object.keys(D.RECIPES).filter(k => M.goods.includes(k[0]) && canMake(s, k) && !asked.includes(k)).sort((a, b) => units(a) - units(b));
-    let list = all.filter(k => units(k) <= top && recipe(k).every(x => +x.slice(1) >= minDrop(s, x[0]))); if (list.length < 3) list = all.slice(0, 4);
-    const spare = s.b.filter(x => x && x.k === 'i').map(code).filter(k => all.includes(k) && units(k) <= top * 2); // 棋盘上多出来的成品，也会有人来买
-    const need = spare.length && Math.random() < 0.4 ? pick(spare) : pick(hard ? list.slice(-3) : list.length > 5 ? list.slice(-10, -2) : list);
-    const vip = s.lv > 2 && Math.random() < 0.12, base = goodValue(need);
-    return { g: guest.id, need: [need], coin: Math.round((base + 4) * M.mult * (vip ? 1.6 : 1) * (0.95 + Math.random() * 0.15)), xp: Math.max(4, Math.round((base * 0.45 + 3) * M.mult)), hard, vip };
+    const all = Object.keys(D.RECIPES).filter(k => M.goods.includes(k[0]) && canMake(s, k) && !asked.includes(k) && !far(s, k)).sort((a, b) => units(a) - units(b));
+    let list = all.filter(k => units(k) <= top); if (list.length < 3) list = all.slice(0, 4);
+    const busyM = asked.flatMap(k => leaves(s, k)).concat(asks(s).map(x => x.k)), spare = s.b.filter(x => x && x.k === 'i').map(code).filter(k => recipe(k) && canMake(s, k) && !asked.includes(k) && !busyM.includes(k) && units(k) <= top * 2); // 棋盘上多出来的成品，也会有人来买
+    // 合过头、没人要的材料，也找用得上它的顾客来
+    const idle = s.b.filter(x => isRaw(x) && x.l > 2).map(code).filter(x => !busyM.includes(x)), use = list.concat(all.filter(k => units(k) > top && units(k) <= top * 1.5)).filter(k => leaves(s, k).some(x => idle.includes(x)));
+    // 一楼装修好以后，有的顾客要前面楼的货，或者要一整套；同时最多一位
+    const away = s.cur && s.task >= 4 && !asked.some(k => far(s, k)) && Math.random() < 0.22 ? Object.keys(D.RECIPES).filter(k => (home(k) < s.cur || local(s, k) && far(s, k)) && units(k) <= top * 1.3 && units(k) >= top * 0.15 && canMake(s, k)) : [];
+    const novel = all.filter(k => !s.seen[k] && units(k) <= top); // 还没做过的货，偶尔专门有人来要，图鉴才集得齐
+    const sets = away.filter(k => local(s, k)), newSet = sets.filter(k => !s.seen[k]), need = away.length ? pick(sets.length && Math.random() < 0.6 ? newSet.length ? newSet : sets : away) : spare.length && Math.random() < 0.4 ? pick(spare) : novel.length && Math.random() < 0.2 ? pick(novel) : use.length && Math.random() < 0.45 ? pick(use) : pick(hard ? list.slice(-3) : list.length > 5 ? list.slice(-10, -2) : list);
+    const vip = s.lv > 2 && Math.random() < 0.12, base = goodValue(need) * (far(s, need) ? 1.3 : D.CHAINS[need[0]].wrap ? 1.12 : 1); // 礼盒多一道工、调货要跑一趟，多卖一点
+    return { g: guest.id, need: [need], coin: Math.round((base + 4) * M.mult * (vip ? 1.6 : 1) * (0.95 + Math.random() * 0.15)), xp: Math.max(4, Math.round((base * 0.45 + 3) * xpMul(s))), hard, vip };
   }
   function deliver(s, i) {
     const o = s.orders[i], at = have(s, o.need);
     if (at.some(x => x < 0)) return null;
-    const items = at.map(j => { const it = s.b[j]; s.b[j] = null; return { j, it }; });
-    s.coin += o.coin; s.xp += o.xp; s.n.order++;
-    s.mx += o.xp / MALL(s).mult; while (s.mx >= xpNeed(s.ml)) { s.mx -= xpNeed(s.ml); s.ml++; }
+    const items = at.map(j => { const it = s.b[j]; s.b[j] = null; return { j, it }; }), coin = coinOf(s, o);
+    s.coin += coin; s.xp += o.xp; s.n.order++;
+    s.mx += o.xp / xpMul(s); while (s.mx >= xpNeed(s.ml)) { s.mx -= xpNeed(s.ml); s.ml++; }
     let tea = null;
-    if (o.vip) { const e = nearEmpty(s, 3); if (e >= 0) { s.b[e] = item('w', 1); see(s, s.b[e]); tea = e; } }
+    if (o.vip && Math.random() < 0.25) { const e = nearEmpty(s, 3); if (e >= 0) { s.b[e] = item('w', 1); see(s, s.b[e]); tea = e; } }
     const ups = [];
-    while (s.xp >= xpNeed(s.lv)) { s.xp -= xpNeed(s.lv); s.lv++; const c = 10 + s.lv * 5; s.coin += c; s.en += 30; ups.push({ lv: s.lv, coin: c }); }
+    while (s.xp >= xpNeed(s.lv)) { s.xp -= xpNeed(s.lv); s.lv++; const c = 10 + s.lv * 5; s.coin += c; s.en += 30; ups.push({ lv: s.lv, coin: c, part: givePart(s, s.lv < 6 ? 1 : s.lv < 12 ? 2 : 3) }); }
+    const part = s.n.order % D.PART_EVERY ? null : givePart(s, 1);
+    const blind = full(s, s.cur) && s.n.order % BLIND_EVERY === 0; if (blind) s.inbox.push(blindBox(s)); // 全馆落成以后，接待顾客也会送盲盒
     s.orders.splice(i, 1);
     const n = makeOrder(s); s.orders.splice(i, 0, n);
-    return { o, items, ups, tea };
+    return { o, coin, items, ups, tea, part, blind };
   }
 
   // ---- 工作台和装修 ----
@@ -242,16 +311,25 @@
     s.coin -= t.cost; s.task++;
     const done = s.task % 4 === 0 ? t.F : null;
     if (done && done.gen) { s.gl[done.gen] = 1; s.inbox.push({ k: 'g', c: done.gen, id: uid++ }); }
+    if (done && done.bench) s.inbox.push({ k: 'w', t: done.bench, l: 1, id: uid++ });
+    if (done) for (let i = 0; i < BLIND; i++) s.inbox.push(blindBox(s));
     if (done && done.cap) s.en = Math.max(s.en, enMax(s));
     return { t, done };
   }
   function drainInbox(s) {
     const got = [];
-    while (s.inbox.length) { const e = nearEmpty(s, 17); if (e < 0) break; s.b[e] = s.inbox.shift(); got.push(e); }
+    for (let n = 0; n < s.inbox.length;) {
+      const box = s.inbox[n].k === 'x', e = nearEmpty(s, box ? 52 : 17); if (e < 0) break;
+      if (box && s.b.filter(x => !x).length <= 14) { n++; continue; } // 盲盒占地方，棋盘够空才放
+      s.b[e] = s.inbox.splice(n, 1)[0]; if (s.b[e].k === 'i') see(s, s.b[e]); got.push(e); }
     return got;
   }
-  const teaReady = (s, now) => now - s.teaT >= TEA_CD || now < s.teaT;
-  function freeTea(s, now) { if (!teaReady(s, now)) return false; s.teaT = now; s.en += 40; return true; }
+  // 免费奶茶：按手机上的日期，过了半夜 12 点重新有 5 杯
+  const dayOf = now => { const d = new Date(now); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  const teaHad = (s, now) => s.teaD === dayOf(now) ? s.teaN : 0;
+  const teaWait = (s, now) => { const n = teaHad(s, now); return n >= TEA.length ? Infinity : !n || now < s.teaT ? 0 : Math.max(0, s.teaT + TEA[n] - now); };
+  const teaReady = (s, now) => teaWait(s, now) === 0;
+  function freeTea(s, now) { if (!teaReady(s, now)) return false; s.teaN = teaHad(s, now) + 1; s.teaD = dayOf(now); s.teaT = now; s.en += 40; return true; }
 
   // ---- 钻石小铺 ----
   function pay(s, i) { const p = D.PAY[i]; s.gem += p.gem; s.saved += p.yuan; return p; } // 假充值，直接到账
@@ -261,11 +339,11 @@
     if (id[0] !== 'e' && s.tut < 3) return { err: '先招待第一位顾客，再来用它' };
     if (id === 'en1') s.en += 100; else if (id === 'en2') s.en += 600;
     else if (id === 'box') {
-      const at = s.b.map((x, i) => x && x.k === 'x' ? i : -1).filter(i => i >= 0); if (!at.length) return { err: '箱子已经全拆完了' };
-      const i = pick(at), c = s.b[i]; s.b[i] = item(c.c, c.l); see(s, s.b[i]); s.n.box++; out.at = [i];
+      const at = s.b.map((x, i) => x && x.k === 'x' ? i : -1).filter(i => i >= 0); if (!at.length) return { err: '箱子拆完了，装修完一层会送盲盒' };
+      const i = pick(at); openBox(s, i); out.at = [i];
     } else if (id === 'bell') { s.orders = []; while (s.orders.length < 3) s.orders.push(makeOrder(s)); }
     else if (id === 'run') {
-      const lack = s.orders.filter(o => have(s, o.need)[0] < 0).map(o => { const m = mats(s, o.need[0]); return recipe(o.need[0]).filter((_, q) => m[q] < 0); }).filter(x => x.length).sort((a, b) => a.length - b.length)[0];
+      const lack = s.orders.filter(o => have(s, o.need)[0] < 0).map(o => needs(s, o.need[0]).filter(x => x.at < 0).map(x => x.k)).filter(x => x.length && !x.some(recipe)).sort((a, b) => a.length - b.length)[0];
       if (!lack) return { err: '顾客要的材料都齐了' };
       if (s.b.filter(x => !x).length < lack.length) return { err: '棋盘没地方放了，先腾几格' };
       out.at = lack.map(k => { const e = nearEmpty(s, 24); see(s, s.b[e] = item(k[0], +k.slice(1))); return e; });
@@ -279,7 +357,7 @@
   }
 
   function hint(s) { // 顾客正好要用的先不提示合掉
-    const keep = s.orders.flatMap(o => o.need.flatMap(k => recipe(k) || [k]));
+    const keep = s.orders.flatMap(o => o.need.flatMap(k => leaves(s, k))).concat(asks(s).flatMap(x => leaves(s, x.k)));
     for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) if (canMerge(s.b[i], s.b[j])) {
       const k = code(s.b[i]), n = keep.filter(x => x === k).length;
       if (!n || s.b.filter(x => x && x.k === 'i' && code(x) === k).length >= n + 2) return [i, j];
@@ -303,14 +381,14 @@
     const okC = (c, l) => D.CHAINS[c] && l >= 1 && l <= maxL(c) && l % 1 === 0;
     const clean = x => {
       x = modern(x); if (!x) return null;
-      if (x.k === 'w') return { k: 'w', id: uid++ };
+      if (x.k === 'w') return { k: 'w', t: D.BENCH[x.t] ? x.t : '', l: Math.min(BMAX, Math.max(1, x.l | 0)), in: (Array.isArray(x.in) ? x.in : []).map(clean).filter(isMat).slice(0, 3), id: uid++ };
       if (x.k === 'g' && D.CHAINS[x.c] && D.CHAINS[x.c].gen) return { k: 'g', c: x.c, id: uid++ };
       if (!okC(x.c, x.l)) return null;
-      if (x.k === 'x') return { k: 'x', hp: Math.min(3, Math.max(1, x.hp | 0)), c: x.c, l: x.l, id: uid++ };
+      if (x.k === 'x') return { k: 'x', hp: Math.min(3, Math.max(1, x.hp | 0)), c: x.c, l: x.l, blind: x.blind ? 1 : undefined, id: uid++ };
       return Object.assign({ k: 'i', c: x.c, l: x.l, id: uid++ }, x.cut ? { cut: 1 } : null);
     };
     s.name = String(o.name || '').slice(0, 8);
-    for (const k of ['en', 'enT', 'coin', 'xp', 'lv', 'tut', 'teaT', 'last']) s[k] = num(o[k], s[k]);
+    for (const k of ['en', 'enT', 'coin', 'xp', 'lv', 'tut', 'teaT', 'teaD', 'teaN', 'last']) s[k] = num(o[k], s[k]);
     s.mute = !!o.mute; s.gem = Math.floor(num(o.gem, 0)); s.saved = num(o.saved, 0);
     for (const k of D.SKINS) if (o.skins && o.skins[k.id]) s.skins[k.id] = 1;
     if (s.skins[o.skin]) s.skin = o.skin;
@@ -323,7 +401,7 @@
       if (!Array.isArray(q.b) || q.b.length !== N) return t;
       t.b = q.b.map(clean);
       t.store = (q.store || []).map(clean).filter(x => x && x.k === 'i');
-      t.inbox = (q.inbox || []).map(clean).filter(x => x && (x.k === 'g' || x.k === 'w'));
+      t.inbox = (q.inbox || []).map(clean).filter(x => x && (x.k === 'g' || x.k === 'w' || x.blind || isPart(x) || x.k === 'i' && D.CHAINS[x.c].goods));
       t.slots = Math.min(12, Math.max(4, num(q.slots, 4)));
       t.task = Math.min(M.floors.length * 4, Math.floor(num(q.task, 0)));
       t.mx = num(q.mx, 0); t.ml = Math.max(1, num(q.ml, 1));
@@ -338,23 +416,30 @@
         // 还没解锁的材料先换成这栋楼用得上的
         for (const x of t.b.concat(t.store)) if (x && x.k !== 'g' && D.CHAINS[x.c] && D.CHAINS[x.c].gen && !t.gl[x.c]) x.c = M.chains[1];
         const has = fn => t.b.some(x => x && fn(x)) || t.inbox.some(fn);
-        if (!has(x => x.k === 'w')) t.inbox.unshift({ k: 'w', id: uid++ });
+        // 制作台每种一张。台子还不分种类时的旧存档：按装修进度直接给到相应等级
+        const bt = M.benches.slice(), had = t.b.concat(t.inbox).filter(x => x && x.k === 'w'), old = !had.some(x => x.t), lvl = old ? Math.min(4, 1 + Math.floor(t.task / 5)) : 1, got = {};
+        M.floors.forEach((f, i) => { if (f.bench && t.task >= (i + 1) * 4) bt.push(f.bench); });
+        for (const w of had) { if (!w.t && old) { w.t = M.benches[0]; w.l = lvl; } if (!bt.includes(w.t) || got[w.t]) w.k = ''; else got[w.t] = 1; }
+        t.b = t.b.map(x => x && x.k ? x : null); t.inbox = t.inbox.filter(x => x.k);
+        for (const b of bt) if (!got[b]) t.inbox.unshift({ k: 'w', t: b, l: lvl, id: uid++ });
         for (const c in t.gl) if (!has(x => x.k === 'g' && x.c === c)) t.inbox.push({ k: 'g', c, id: uid++ });
       }
       t.orders = (q.orders || []).filter(x => x && gids.includes(x.g) && Array.isArray(x.need) && x.need.length && x.need.every(k => okC(String(k)[0], +String(k).slice(1))))
         .slice(0, 3).map(x => ({ g: x.g, need: x.need.slice(0, 2).map(String), coin: num(x.coin, 10), xp: num(x.xp, 5), hard: !!x.hard, vip: !!x.vip }));
-      t.orders = t.orders.filter(x => x.need.length === 1 && canMake(Object.assign({ cur: m }, t), x.need[0]));
+      t.orders = t.orders.filter(x => x.need.length === 1);
       return t;
     };
     s.cur = D.MALLS[o.cur] ? o.cur | 0 : 0;
     if ([o].concat(Object.values(o.malls || {})).some(q => q && q.gl && Object.keys(OLDG).some(c => c !== 'l' && q.gl[c]))) s.news = 1; // 刚从旧规则换过来，界面会说明一次
+    if (!s.news && !JSON.stringify(o).includes('"k":"w","t":')) s.news = 2; // 制作台刚分出种类
     Object.assign(s, mall(o, s.cur));
     for (const m in o.malls || {}) if (D.MALLS[m] && +m !== s.cur && o.malls[m]) s.malls[m] = mall(o.malls[m], +m);
+    for (const m of [s.cur, ...Object.keys(s.malls)]) { const v = view(s, +m); (+m === s.cur ? s : s.malls[m]).orders = v.orders.filter(x => canMake(v, x.need[0])); } // 所有楼都读好以后再看订单做不做得了（有的要调货）
     while (s.orders.length < 3) s.orders.push(makeOrder(s));
     return s;
   }
 
-  g.GC = { pay, buyItem, wear, W, H, N, REGEN, TEA_CD, fresh, revive, enMax, regen, offline, produce, canMerge, boxesBy, move, use, sell, unsell, sellPrice, stash, unstash, slotCost, buySlot,
-    have, deliver, makeOrder, upgrade, taskInfo, renovate, drainInbox, teaReady, freeTea, hint, xpNeed, maxL, bag, code, value, genCost, recipe, units, goodValue, tableSlots, canMake, mats, craft, canCut, cut, taskOf, full, nextMall, enter, buyMall };
+  g.GC = { pay, buyItem, wear, W, H, N, REGEN, TEA, teaHad, teaWait, fresh, revive, enMax, regen, offline, produce, canMerge, boxesBy, move, use, sell, unsell, sellPrice, stash, unstash, slotCost, buySlot,
+    have, deliver, makeOrder, upgrade, taskInfo, renovate, drainInbox, teaReady, freeTea, hint, xpNeed, maxL, bag, code, value, genCost, BMAX, benchFor, benchLv, perk, coinOf, partsDone, isPart, recipe, units, goodValue, tableSlots, canMake, mats, needs, leaves, home, local, far, asks, send, isRaw, isMat, loadErr, load, unload, result, BLIND, craft, canCut, cut, taskOf, full, nextMall, enter, buyMall };
   if (typeof module !== 'undefined') module.exports = g.GC;
 })(typeof window !== 'undefined' ? window : globalThis);

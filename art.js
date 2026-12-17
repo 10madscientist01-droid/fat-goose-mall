@@ -10,6 +10,7 @@
   const T = (x, y, s, f, t, e = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" stroke="none" text-anchor="middle" font-family="'ZCOOL KuaiLe','PingFang SC','Microsoft YaHei',sans-serif" ${e}>${t}</text>`;
   const wrap = (s, w = 3.6) => `<g stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round">${s}</g>`;
   const star = (x, y, r, f = '#fff') => `<path d="M${x} ${y - r}Q${x + r * .18} ${y - r * .18} ${x + r} ${y}Q${x + r * .18} ${y + r * .18} ${x} ${y + r}Q${x - r * .18} ${y + r * .18} ${x - r} ${y}Q${x - r * .18} ${y - r * .18} ${x} ${y - r}Z" fill="${f}" stroke="none"/>`;
+  const gear = (x, y, r, f, d) => P(Array.from({ length: 32 }, (_, i) => { const a = (i - .5) * Math.PI / 16, q = i % 4 < 2 ? r * 1.22 : r * .94; return `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; }).join('') + 'Z', f) + `<circle cx="${x}" cy="${y}" r="${r * .66}" fill="none" stroke="${d}" stroke-width="3"/>`;
   const gem = (x, y, r, f, l) => P(`M${x - r} ${y - r * .2}L${x - r * .55} ${y - r * .8}H${x + r * .55}L${x + r} ${y - r * .2}L${x} ${y + r}Z`, f, 'stroke-width="2.4"') + N(P(`M${x - r * .5} ${y - r * .2}L${x - r * .3} ${y - r * .65}H${x + r * .2}L${x} ${y - r * .2}Z`, l));
   // 小鹅剪影花纹
   const paw = (x, y, s, f) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-1 -.6Q1 -1 3 0Q5.6 0 7 -2.6Q7.6 5.4 1 5.4Q-5.4 5.4 -4.7 .2Q-4.9 -.9 -5 -1.7L-7.8 -2.2L-5.2 -3.9Q-4.4 -6.2 -2.3 -6.2Q.4 -6 .1 -3Q-.1 -1.6 -1 -.6Z" fill="${f}" stroke="none"/>`;
@@ -40,7 +41,7 @@
     p8: () => L('M30 34Q30 12 50 12Q70 12 70 34', gold, 5) + P('M16 40Q16 32 24 32H76Q84 32 84 40L88 74Q88 84 78 84H22Q12 84 12 74Z', '#1f8f86') + N(P('M76 32Q84 32 84 40L88 74Q88 84 78 84H62Q80 72 76 32Z', '#15706a')) + L('M18 46H82', gold, 3) + gem(50, 62, 13, '#ff4d75', '#ffc2cf') + gem(27, 64, 7, '#ffd04a', '#fff3c2') + gem(73, 64, 7, '#69b7ff', '#dcefff'),
     p9: () => P('M34 84H66L72 91H28Z', gold) + P('M50 12Q80 24 80 56Q78 84 50 84Q22 84 20 56Q20 24 50 12Z', '#ff9fb8') + N(P('M62 18Q80 30 80 56Q78 84 50 84Q74 68 62 18Z', '#ea6f90')) + L('M22 48Q50 60 78 48M27 72Q50 82 73 72', gold, 4) + gem(50, 66, 9, '#a8ecff', '#fff') + gem(31, 63, 5, '#a8ecff', '#fff') + gem(69, 63, 5, '#a8ecff', '#fff') + N(E(38, 32, 5, 9, '#ffd5df', 'transform="rotate(28 38 32)"')) + P('M41 14L40 5L46 9L50 3L54 9L60 5L59 14Z', gold, 'stroke-width="2.6"') + star(82, 24, 8, gold) + star(16, 34, 6, gold),
 
-    // ---------- 环球旅行 ----------
+    // ---------- 旅行配饰 ----------
     t1: () => P('M16 26L80 18L86 76L24 84Z', '#ff7a59') + N(P('M26 34L72 28L77 68L32 74Z', '#fff0d8') + P('M80 18L86 76L24 84L23 76L78 68L73 19Z', '#e2573a')) + C(52, 51, 12, '#4cc0c8', 'stroke-width="2.4"') + paw(52, 52, 1.5, '#fff') + star(36, 40, 4, '#ff7a59') + star(68, 62, 4, '#ff7a59'),
     t2: () => L('M14 42Q8 30 18 28M86 42Q92 30 82 28', '#6e3421', 5) + P('M10 40H46Q48 70 28 70Q10 70 10 40Z', '#8c4a35') + P('M54 40H90Q90 70 72 70Q52 70 54 40Z', '#8c4a35') + N(P('M16 45H41Q41 65 28 65Q16 65 16 45Z', '#4a3452') + P('M59 45H84Q84 65 72 65Q59 65 59 45Z', '#4a3452') + P('M20 48H30L22 60Q18 55 20 48ZM64 48H74L66 60Q62 55 64 48Z', '#9c7fae')) + L('M46 44Q50 39 54 44', K, 4.5),
     t3: () => L('M32 42Q32 14 50 14Q68 14 68 42', '#b4743a', 6) + P('M14 42H86L78 80Q76 86 70 86H30Q24 86 22 80Z', '#f5cf7f') + N(P('M76 42H86L78 80Q76 86 70 86H58Q76 70 76 42Z', '#dfab50')) + L('M20 54H80M22 65H78M25 76H75', '#c48f3b', 2.4, 'stroke-dasharray="7 4"') + R(12, 38, 76, 9, '#fff0c9', 4) + C(50, 60, 5, '#ffe28a', 'stroke-width="2"') + [0, 72, 144, 216, 288].map(a => `<ellipse cx="50" cy="51" rx="4.4" ry="6" fill="#ff6f91" stroke-width="2" transform="rotate(${a} 50 60)"/>`).join('') + N(C(50, 60, 4.4, '#ffd84f')),
@@ -49,7 +50,7 @@
     t6: () => L('M40 22Q40 10 50 10Q60 10 60 22', '#8d6fb8', 5) + R(12, 46, 14, 34, '#c5aae8', 7) + R(74, 46, 14, 34, '#a98ad3', 7) + P('M20 44Q20 20 50 20Q80 20 80 44V76Q80 86 70 86H30Q20 86 20 76Z', '#d9c2f5') + N(P('M68 24Q80 30 80 44V76Q80 86 70 86H58Q74 66 68 24Z', '#bd9fe2')) + L('M24 42Q50 52 76 42', '#8d6fb8', 3.2) + R(28, 56, 44, 24, '#efe2ff', 8) + L('M28 63H72', '#8d6fb8', 2.6) + C(50, 66, 4, gold, 'stroke-width="2"') + N(E(34, 32, 7, 4, '#f3e9ff', 'transform="rotate(-30 34 32)"')),
     t7: () => L('M38 24V8H62V24', '#8fa0b5', 4.5) + R(20, 22, 60, 62, '#7a4a30', 9) + N(P('M70 22Q80 22 80 31V75Q80 84 71 84H60Q72 60 70 22Z', '#5f3522') + [[32, 36], [50, 36], [68, 36], [41, 47], [59, 47], [32, 58], [50, 58], [68, 58], [41, 69], [59, 69]].map(([x, y], i) => i % 2 ? star(x, y, 4.4, '#e9bd78') : paw(x, y, .8, '#e9bd78')).join('')) + P('M20 34V31Q20 22 29 22H32ZM80 34V31Q80 22 71 22H68ZM20 72V75Q20 84 29 84H32ZM80 72V75Q80 84 71 84H68Z', '#e3ad74', 'stroke-width="2.4"') + C(30, 89, 5, '#4a3440') + C(70, 89, 5, '#4a3440'),
     t8: () => R(8, 30, 84, 52, '#a8452f', 5) + N(R(8, 66, 84, 14, '#86321f', 3)) + R(8, 30, 84, 17, '#c05a40', 5) + N([[22, 57], [36, 57], [64, 57], [78, 57], [29, 70], [71, 70]].map(([x, y], i) => star(x, y, 4.6, '#f2b98e')).join('')) + L('M8 47H92') + [[8, 30], [80, 30], [8, 70], [80, 70]].map(([x, y]) => R(x, y, 12, 12, gold, 3, 'stroke-width="2.4"')).join('') + R(42, 40, 16, 18, gold, 3, 'stroke-width="2.8"') + N(C(50, 48, 2.4, K) + R(49, 48, 2, 5, K)) + L('M38 30Q38 20 50 20Q62 20 62 30', '#6e2717', 5.5) + R(26, 30, 6, 52, '#e3ad74', 0, 'stroke-width="2"') + R(68, 30, 6, 52, '#e3ad74', 0, 'stroke-width="2"'),
-    t9: () => `<g transform="rotate(-14 50 52)">` + P('M14 34L24 36L34 50L18 52Z', '#e8476a') + P('M12 56Q20 42 44 42H70Q92 44 92 56Q90 66 70 67H34Q14 66 12 56Z', '#fff') + N(P('M12 58H92Q88 66 70 67H34Q14 66 12 58Z', '#ffc2cf')) + P('M76 45Q88 47 91 54H74Z', '#7fd0ea', 'stroke-width="2.6"') + N([34, 45, 56, 67].map(x => C(x, 51, 3, '#4c7f9c')).join('')) + P('M42 58H60L42 84H32Z', '#e8476a') + P('M46 43L38 26H46L60 43Z', '#ff8fa8') + '</g>' + star(80, 20, 8, gold) + star(20, 22, 6, gold) + N(E(26, 88, 13, 5, '#fff', 'opacity=".9"')),
+    t9: () => P('M60 46Q58 14 88 6Q100 26 74 50Z', '#ff9fc2') + L('M66 44Q72 26 86 12', '#fff', 2.4) + E(50, 70, 45, 14, '#6f42b5') + P('M26 66Q22 24 50 22Q78 24 74 66Q50 78 26 66Z', '#8a5ad0') + P('M25 54Q50 66 75 54L75 66Q50 79 25 66Z', gold) + C(64, 58, 11, '#e8476a') + C(64, 58, 6.5, '#c9f3ff', 'stroke-width="2.4"') + star(16, 34, 7, gold) + star(30, 14, 5, '#fff'),
 
     // ---------- 奶茶 / 金币 ----------
     w1: () => L('M54 30L60 8', '#e8476a', 6) + P('M28 34H72L67 80Q66 86 60 86H40Q34 86 33 80Z', '#f1c9a0') + N(P('M62 34H72L67 80Q66 86 60 86H54Q62 64 62 34Z', '#d8a271') + C(42, 78, 3.6, K) + C(51, 80, 3.6, K) + C(59, 76, 3.6, K) + C(47, 71, 3.6, K)) + R(24, 27, 52, 9, '#fff', 4) + paw(48, 54, 1.3, '#fff'),
@@ -143,6 +144,16 @@
 
     // 珠宝匣、注塑小机器、橡胶压模机
     gj: I.gp,
+    // 快递盲盒
+    y1: () => P('M14 42H86V80Q86 87 79 87H21Q14 87 14 80Z', '#b98af0') + N(P('M66 42H86V80Q86 87 79 87H60Q72 68 66 42Z', '#9a66e6')) + R(9, 27, 82, 18, '#d3b3ff', 5) + N(R(66, 29, 23, 14, '#b98af0', 3)) + P('M50 27Q30 26 30 14Q36 6 50 27Q64 6 70 14Q70 26 50 27Z', '#ff8fb0') + T(50, 80, 36, '#fff4dc', '?') + star(86, 18, 8, '#ffe28a') + star(14, 18, 6, '#fff'),
+    // 制作台零件
+    z1: () => `<g transform="rotate(38 50 50)">` + P('M42 40H58V80L50 90L42 80Z', '#b9c7d6') + L('M42 50L58 55M42 60L58 65M42 70L58 75', '#7d8ea3', 3) + P('M28 24Q28 16 36 16H64Q72 16 72 24V34Q72 41 64 41H36Q28 41 28 34Z', '#dbe5ee') + L('M40 28H60', '#7d8ea3', 5) + '</g>',
+    z2: () => gear(50, 50, 30, '#f0a25a', '#c9763a') + C(50, 50, 11, '#fffaf4') + N(E(38, 34, 8, 4, '#ffd3a1', 'transform="rotate(-35 38 34)"')),
+    z3: () => gear(34, 62, 21, '#6f9be6', '#345a9e') + C(34, 62, 8, '#fffaf4') + gear(67, 34, 19, '#f0a25a', '#c9763a') + C(67, 34, 7, '#fffaf4') + C(72, 76, 8, gold, 'stroke-width="3"'),
+    z4: () => R(18, 72, 60, 12, '#8fa0b5', 4) + R(14, 30, 60, 44, '#37b3a6', 10) + N(R(14, 58, 60, 16, '#23897f', 8)) + L('M28 34V70M40 34V70M52 34V70', '#1b6f67', 4) + R(74, 44, 10, 16, '#dbe5ee', 2) + C(88, 52, 6, '#f0a25a', 'stroke-width="3"') + R(34, 18, 20, 13, '#ff5f7e', 4) + L('M54 23Q70 16 70 30', '#ff5f7e', 3.4),
+    z5: () => gear(50, 52, 33, gold, goldD) + C(50, 52, 20, '#fff4dc') + gear(50, 52, 9, '#e8476a', '#b81539') + C(50, 52, 4, '#fffaf4', 'stroke-width="2.4"') + star(82, 22, 11, '#fff') + star(18, 26, 7, '#fff'),
+    // 制作台：每种三档外观（1–2 级木台、3–4 级银台、5–6 级金台加皇冠）
+    ...Object.fromEntries(['S', 'G', 'T', 'H', 'N'].flatMap(t => [0, 1, 2].map(n => ['B' + t + n, () => desk(t, n)]))),
     // 钻石小铺
     dia: () => P('M50 88L12 44L28 18H72L88 44Z', '#c79bff') + N(P('M72 18L88 44L50 88L66 44Z', '#9a66e6') + P('M28 18H48L34 44H12Z', '#f1e4ff') + P('M34 44H50V80Z', '#dfc5ff')) + L('M12 44H88M28 18L34 44L50 88L66 44L72 18M34 44L50 18L66 44', '#6f44ad', 2.4) + star(82, 18, 8, '#fff'),
     knife: () => `<g transform="rotate(-38 50 50)">` + P('M4 42L26 38V62H14Z', '#dbe5ee') + L('M14 40V61M20 39V62', '#8fa0b5', 2) + R(24, 36, 68, 28, '#ff9a4a', 9) + N(R(28, 54, 60, 7, '#e07a28', 3)) + R(40, 43, 22, 9, '#5c2433', 4, 'stroke="none"') + R(46, 40, 10, 15, gold, 3, 'stroke-width="2.6"') + '</g>',
@@ -208,6 +219,19 @@
   const gooseUri = (id, mood) => { const k = (id = who(id)) + (mood || ''); return cache['@' + k] || (cache['@' + k] = uri(gooseSvg(id, mood))); };
 
   // ================= 商场剖面 =================
+  const DESK = {}; // 后面的楼自己添的制作台
+  function desk(t, n) {
+    const [a, b] = [['#c98650', '#a3663a'], ['#c3d0de', '#8fa0b5'], [gold, goldD]][n], top = t === 'S' ? '' : R(5, 72, 90, 16, a, 5) + N(R(7, 80, 86, 6, b, 3));
+    const one = {
+      S: () => I.gd().replace('#c98650', a).replace('#a3663a', b),
+      G: () => P('M8 73Q8 60 20 60H50Q62 60 62 73Z', '#9b6bd6') + N(P('M44 60H50Q62 60 62 73H48Q52 66 44 60Z', '#7b4cb8')) + put('p11', 8, 14, 54) + L('M84 72V38L66 20', K, 9) + L('M84 72V38L66 20', '#8fa0b5', 4.4) + P('M54 24L70 8L80 20L64 34Z', '#ff5f7e') + C(76, 61, 10, '#fffaf4', 'stroke-width="3"') + L('M76 55V61L80 63', K, 2.6),
+      T: () => R(8, 60, 66, 13, '#5f7086', 6) + N(C(18, 66, 3.4, '#dbe5ee') + C(34, 66, 3.4, '#dbe5ee') + C(50, 66, 3.4, '#dbe5ee') + C(64, 66, 3.4, '#dbe5ee')) + put('t2', 10, 22, 42) + L('M84 72V34L60 16', K, 12) + L('M84 72V34L60 16', '#ff9a4a', 6.4) + C(84, 34, 6, '#fff4dc', 'stroke-width="3"') + P('M48 12L60 6L68 18L60 28L56 20L46 24Z', '#8fa0b5', 'stroke-width="3"'),
+      H: () => put('h5', 4, 16, 62) + L('M72 72L84 26', K, 9) + L('M72 72L84 26', '#e8b27c', 4.6) + P('M66 18L92 10Q98 12 96 20L92 30L68 32Q62 26 66 18Z', '#8fa0b5') + N(P('M68 26L93 22L91 29L68 31Z', '#6b7c93')),
+      N: () => put('s5', 2, 18, 62) + R(70, 38, 18, 34, '#4cc0c8', 5) + N(R(70, 52, 18, 8, '#fff')) + R(74, 28, 10, 10, '#dbe5ee', 2, 'stroke-width="3"') + N(C(64, 26, 4, '#ff9fc2') + C(56, 18, 3, '#ffd84f') + C(64, 14, 3, '#4cc0c8')),
+      ...DESK,
+    }[t]();
+    return one + top + (top ? paw(50, 81, 1, n ? '#fffaf4' : '#f3c596') : '') + (n === 1 ? star(14, 14, 11, '#ffe28a') : n === 2 ? P('M4 24L2 6L11 13L18 2L25 13L34 6L32 24Z', gold, 'stroke-width="3"') + N(C(18, 18, 2.6, '#e8476a')) : '');
+  }
   const put = (k, x, y, s) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 100 100">${wrap(I[k](), 4)}</svg>`;
   const gz = (id, x, y, s, cls = '', mood) => `<g class="${cls}"><svg x="${x}" y="${y}" width="${s}" height="${s * 148 / 132}" viewBox="${GB}" overflow="visible">${goose(id, mood)}</svg></g>`;
   const W = 400, FH = 214;
@@ -326,7 +350,7 @@
     const lamp = x => L(`M${x} ${GY + 34}V${GY - 92}`, K, 8) + L(`M${x} ${GY + 34}V${GY - 92}`, '#5a6f8c', 3.4) + C(x, GY - 102, 12, '#fff3b0') + R(x - 7, GY - 94, 14, 6, '#5a6f8c', 2, 'stroke-width="2"');
     info.forEach((b, i) => { o += lamp(i * SW + 15); });
     const opened = info.filter(b => b.open).length;
-    o += gz('lady', 40, GY - 8, 46, 'stroll', 'happy') + gz('buyer', 214, GY - 4, 44, 'stroll b') + (opened > 1 ? gz('cinder', SW + 60, GY - 8, 46, 'stroll', 'happy') + gz('runner', SW + 210, GY - 4, 46, 'stroll b', 'happy') : '');
+    o += gz('lady', 40, GY - 8, 46, 'stroll', 'happy') + gz('buyer', 214, GY - 4, 44, 'stroll b') + (opened > 1 ? gz('cinder', SW + 60, GY - 8, 46, 'stroll', 'happy') + gz('runner', SW + 210, GY - 4, 46, 'stroll b', 'happy') : '') + (opened > 2 ? gz('model', SW * 2 + 50, GY - 8, 48, 'stroll', 'happy') + gz('skier', SW * 2 + 214, GY - 4, 46, 'stroll b') : '');
     // 路上一只开敞篷车的鹅
     o += `<g class="car">` + gz('boss', 46, GY + 34, 42) + P(`M6 ${GY + 100}V${GY + 82}Q8 ${GY + 72} 24 ${GY + 72}H96L112 ${GY + 80}Q134 ${GY + 82} 134 ${GY + 100}Z`, '#e8476a') + N(R(10, GY + 92, 122, 6, '#c52f53')) + C(34, GY + 102, 11, '#3a2c3c') + C(108, GY + 102, 11, '#3a2c3c') + N(C(34, GY + 102, 4.4, '#fff4ea') + C(108, GY + 102, 4.4, '#fff4ea')) + C(130, GY + 86, 4, '#fff3b0', 'stroke-width="2"') + '</g>';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${H}" role="img" aria-label="商业街">${wrap(o, 3)}</svg>`;
@@ -345,6 +369,6 @@
 
   const skinUri = (id, mood) => { const me = g.GA.me; g.GA.me = null; const u = gooseUri(id, mood); g.GA.me = me; return u; }; // 看某个形象本来的样子
   g.GA = { item, gooseUri, skinUri, me: null, gooseSvg, mall, street, SW, icon, FH, names: I,
-    kit: { K, R, C, E, P, L, N, T, star, gem, paw, gold, goldD, I, Acc, cloth, put, gz, bulbs, MART, W } };
+    kit: { K, R, C, E, P, L, N, T, star, gem, paw, gold, goldD, I, Acc, cloth, put, gz, bulbs, plant, MART, W, DESK, desk, FRONT, win, door, awning, GY } };
   if (typeof module !== 'undefined') module.exports = g.GA;
 })(typeof window !== 'undefined' ? window : globalThis);
