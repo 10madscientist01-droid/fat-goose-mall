@@ -29,6 +29,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 /* 每栋楼一套颜色 */
 [data-mall="1"]{--pink:#5b6fd6;--pd:#3c4da8;--bg:#cfd8ff;--sh:#97a5e2;--fr:#4c5fc4;--frd:#37479c;--c1:#f7f8ff;--c2:#e3e8ff}
 [data-mall="2"]{--pink:#b0692c;--pd:#7f4719;--bg:#ffe2b8;--sh:#d9ab72;--fr:#9c5a26;--frd:#70401a;--c1:#fffaf0;--c2:#ffedd0}
+[data-mall="3"]{--pink:#8d5fc4;--pd:#63409a;--bg:#e6d8fa;--sh:#b79fdc;--fr:#7a52b3;--frd:#523482;--c1:#fffcff;--c2:#f3eafd}
 
 /* 顶栏 */
 header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top) + 7px) 10px 7px;background:var(--pink);position:relative;z-index:5}
@@ -158,7 +159,7 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 .pg{height:8px;border-radius:4px;background:#ecd5cd;overflow:hidden;margin:3px 0}.pg i{display:block;height:100%;border-radius:4px;background:#37c98b}
 .jb{position:relative;flex:none}.jb img{width:42px;height:46px;object-fit:contain}.jb u{position:absolute;right:-4px;bottom:-3px;text-decoration:none;font-size:12px;line-height:17px;padding:0 5px;border-radius:9px;background:#1c8a5c;color:#fff}#info .tx span:first-child{font-size:12.5px}#info{cursor:default}
 #card .rw .pg{margin:4px 0 3px}.rw small{font-size:13px}.rw.rd{background:#ffe28a}.rw.al{background:#eadcff}.rw .gf{width:34px;height:34px}
-.chain .arr{display:grid;gap:8px 5px}.chain .here{background:#ffe28a;box-shadow:inset 0 0 0 2.5px var(--k)}.cell .lv{position:absolute;right:-2px;bottom:-4px;min-width:17px;line-height:17px;border-radius:9px;font-size:11px;font-style:normal;background:var(--k);color:#fff;padding:0 4px}.arr .cell:not(:nth-child(5n)):not(:last-child)::after{content:"";position:absolute;right:-6px;top:50%;width:0;height:0;margin-top:-5px;border:5px solid transparent;border-left:7px solid var(--pink);border-right:0;z-index:1}.cell.far img{opacity:.5}.rw[data-k]{cursor:pointer}#card .dim{font-size:11px;color:#b08a90;margin-top:12px}
+.chain .arr{display:grid;gap:8px 5px}.chain .here{background:#ffe28a;box-shadow:inset 0 0 0 2.5px var(--k)}.cell .lv{position:absolute;right:-2px;bottom:-4px;min-width:17px;line-height:17px;border-radius:9px;font-size:11px;font-style:normal;background:var(--k);color:#fff;padding:0 4px}.arr .cell:not(:nth-child(5n)):not(:last-child)::after{content:"";position:absolute;right:-6px;top:50%;width:0;height:0;margin-top:-5px;border:5px solid transparent;border-left:7px solid var(--pink);border-right:0;z-index:1}.cell.far img{opacity:.5}.qm{flex:none;display:grid;place-items:center;text-decoration:none;color:#c99a95;font-size:19px;width:100%;height:100%}.rw .qm{width:46px;height:46px;font-size:26px;background:#fff4ea;border-radius:12px}.rw[data-k]{cursor:pointer}#card .dim{font-size:11px;color:#b08a90;margin-top:12px}
 .chain>.six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .me{display:flex;align-items:center;gap:10px;text-align:left;font-size:14px;line-height:1.4;color:#8a5562;white-space:pre-line;margin-top:4px}.me img{width:74px;height:82px;flex:none}.me b{display:block;font-weight:400;font-size:21px;color:var(--k)}
 #card .top{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:2.5px solid var(--k);border-radius:16px;padding:6px 12px 6px 8px;margin-top:8px;background:linear-gradient(100deg,#e4d0ff,#ffd0e2);box-shadow:0 3px 0 #a98ad3;font-size:13px;color:#6f4a7a}.top img{width:46px;height:46px}.top span{flex:1}.top b{display:block;font-weight:400;font-size:19px;color:var(--k)}.top i{font-style:normal;font-size:19px;color:#6f44ad}
@@ -245,6 +246,7 @@ body.m{--low:#fffaf4} /* iPhone 会用 body 的底色给状态栏蒙一层，所
 <script src="art.js"></script>
 <script src="mall2.js"></script>
 <script src="mall3.js"></script>
+<script src="mall4.js"></script>
 <script src="decor.js"></script>
 <script src="art3d.js"></script>
 <script src="sound.js"></script>

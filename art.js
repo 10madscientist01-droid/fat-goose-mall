@@ -292,7 +292,7 @@
     let o = '', H = base + n * FH + 74;
     const night = M.night(task);
     o += R(0, 0, W, H, night ? M.dark : M.sky, 0, 'stroke="none"');
-    o += N(night ? [...Array(16)].map((_, i) => star((i * 83) % 400, 12 + (i * 47) % 190, 3 + i % 3, '#fff2c0')).join('') + C(60, 70, 26, '#fff2c0') + C(72, 62, 24, M.dark)
+    o += N(night ? [...Array(16)].map((_, i) => star((i * 83) % 400, 12 + (i * 47) % 190, 3 + i % 3, '#fff2c0')).join('') + (M.moon ? '' : C(60, 70, 26, '#fff2c0') + C(72, 62, 24, M.dark))
       : C(330, 56, 26, '#ffe28a') + `<g class="cloud">` + E(90, 70, 40, 14, '#fff') + E(76, 60, 20, 14, '#fff') + E(102, 56, 22, 18, '#fff') + '</g>' + E(250, 118, 34, 10, '#fff', 'opacity=".7"') + E(262, 110, 18, 12, '#fff', 'opacity=".7"'));
     for (let f = 0; f < n; f++) {
       const k = Math.max(0, Math.min(ST, task - f * ST)), open = task >= f * ST, y = base + (n - 1 - f) * FH, roof = f === n - 1;
@@ -319,8 +319,8 @@
   // ================= 商业街：从天上斜着看的街区 =================
   // 图在 art3d.js 的 A.town 里（_art3d/town.js 画的）。x 往右下、y 往左下、z 往上；每块地隔 300，路在两块地中间
   const LOT = [[1, 1], [1, 0], [0, 1], [0, 0], [2, 1], [1, 2]]; // 第几栋楼在哪块地；还没做的楼排在后面
-  const FLOORS = [[67, 105, 143, 181, 999], [71, 140, 999], [67, 105, 143, 181, 999]]; // 每装修完一层，装修好的样子露到多高
-  const SIGN = [[-74, 88, 186, 148, 33, '#e8476a'], [-66, 88, 88, 132, 31, '#5568c8'], [-66, 94, 157, 132, 32, '#8a4f24']]; // 招牌：位置、宽高、字色
+  const FLOORS = [[67, 105, 143, 181, 999], [71, 140, 999], [67, 105, 143, 181, 999], [67, 101, 135, 169, 999]]; // 每装修完一层，装修好的样子露到多高
+  const SIGN = [[-74, 88, 186, 148, 33, '#e8476a'], [-66, 88, 88, 132, 31, '#5568c8'], [-66, 94, 157, 132, 32, '#8a4f24'], [-66, 88, 172, 132, 32, '#7a4bb3']]; // 招牌：位置、宽高、字色
   // info: [{open, full, floors, name, note}]；at 是自己现在在哪栋
   function street(info, at) {
     const p = (x, y, z = 0) => [x - y, (x + y) / 2 - z], used = new Set(), lot = (i, j) => LOT.findIndex(q => q[0] === i && q[1] === j);
@@ -351,11 +351,12 @@
         o += L4.slice(0, 2).map(t => pic(t[2], x + t[0], y + t[1])).join('') + (mid ? pic(mid, x, y) : '') + (mid === 'fount' ? [] : L4.slice(2)).map(t => pic(t[2], x + t[0], y + t[1])).join('');
       }
       // 这一排前面的人行道和马路
-      if (j === 0) o += gs('cinder', 210, 118, 190, 17) + (open > 1 ? gs('runner', 400, 122, -150, 13) : '') + (open > 2 ? gs('skier', 60, 120, 120, 15) : '') + `<g class="car">${pic('car', -560, 168)}</g>` + pic('van', 380, 130);
+      if (j === 0) o += gs('cinder', 210, 118, 190, 17) + (open > 1 ? gs('runner', 400, 122, -150, 13) : '') + (open > 2 ? gs('skier', 60, 120, 120, 15) : '') + (open > 3 ? gs('spa', -60, 122, 150, 19) + gs('florist', -170, 118, 120, 16) : '') + `<g class="car">${pic('car', -560, 168)}</g>` + pic('van', 380, 130);
       if (j === 1) o += gs('lady', 200, 420, 180, 18) + gs('buyer', 390, 424, -130, 12, '') + (open > 2 ? gs('model', -90, 420, 170, 16) + gs('student', 90, 424, -150, 14) : '') + `<g class="car c2">${pic('van', -260, 468)}</g>`;
       if (j === 2) o += gs('granny', 530, 714, 130, 20);
     }
-    info.forEach((b, n) => { const [X, Y] = p(LOT[n][0] * 300, LOT[n][1] * 300); if (!b.full) o += `<g pointer-events="none">${b.open ? pill(X, Y + 112, b.note, K, '#fff4ea') : pill(X, Y + (b.soon ? -52 : 82), b.name, '#fff', b.soon ? '#8496b8' : '#e8476a') + pill(X, Y + (b.soon ? -22 : 112), b.note, K, '#fff4ea')}</g>`; });
+    // 第 4 栋的门口被第 1 栋的屋顶挡住，牌子往上挪
+    info.forEach((b, n) => { const [X, Y] = p(LOT[n][0] * 300, LOT[n][1] * 300, n === 3 ? 66 : 0); if (!b.full) o += `<g pointer-events="none">${b.open ? pill(X, Y + 112, b.note, K, '#fff4ea') : pill(X, Y + (b.soon ? -52 : 82), b.name, '#fff', b.soon ? '#8496b8' : '#e8476a') + pill(X, Y + (b.soon ? -22 : 112), b.note, K, '#fff4ea')}</g>`; });
     const U = g.GA.town, size = k => /^\d|^s\d/.test(k) ? 430 : 150;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-620 -260 1240 1000" role="img" aria-label="商业街">${wrap(pics(`<defs>${[...used].map(k => `<image id="T_${k}" width="${size(k)}" height="${size(k)}" href="${U[k]}"/>`).join('')}</defs>` + o), 3)}</svg>`;
   }

@@ -71,7 +71,8 @@
   function buyMall(s) {
     const n = nextMall(s); if (!n || !n.ready || s.coin < n.price) return -1;
     const M = D.MALLS[n.m]; s.coin -= n.price; s.cur = n.m; s.task = 0; s.mx = 0; s.ml = 1; s.slots = Math.min(SLOTS, s.slots + 2);
-    M.chains.slice(0, 2).forEach(c => addGen(s, c)); s.inbox.unshift({ k: 'w', t: M.benches[0], l: 1, id: uid++ }); newBench(s, M.benches[0]);
+    M.chains.slice(0, 2).forEach(c => addGen(s, c)); if (M.benches[0]) s.inbox.unshift({ k: 'w', t: M.benches[0], l: 1, id: uid++ });
+    newBench(s, M.benches[0] || M.busy); // 没有新台子的楼（第 4 栋起），新货在老台子上做，busy 是活最多的那张
     for (let i = 0; i < OPEN_GIFT; i++) s.inbox.push(blindBox(s));
     see(s, { c: M.chains[0], l: 1 });
     return n.m;
@@ -168,7 +169,7 @@
   const tableSlots = s => s.cur || MALL(s).slots || MALL(s).floors.some((f, i) => f.slot && s.task >= (i + 1) * ST) ? 3 : 2;
   const home = k => D.MALLS.findIndex(m => m.goods.includes(k[0])); // 这件货是哪栋楼的
   // 一栋楼用得上哪些材料：前两种开局就有，其余跟着装修一层层解锁（老材料箱早就有了，也要等装修好才出新款）
-  const opened = (s, m, c) => { const M = D.MALLS[m]; return !!M && taskOf(s, m) >= 0 && (M.chains.slice(0, 2).includes(c) || M.floors.some((f, i) => f.gen === c && taskOf(s, m) >= (i + 1) * ST)); };
+  const opened = (s, m, c) => { const M = D.MALLS[m]; return !!M && taskOf(s, m) >= 0 && (M.chains.slice(0, 2).includes(c) || M.floors.some((f, i) => (f.gen === c || (f.mats || '').includes(c)) && taskOf(s, m) >= (i + 1) * ST)); };
   const canMake = (s, k) => { const R = recipe(k), m = home(k); return !!R && m <= s.cur && R.length <= tableSlots(s) && benchLv(s, benchFor(k)) > 0 && R.every(x => recipe(x) ? canMake(s, x) : s.gl[x[0]] && opened(s, m, x[0])); };
   // 正在做 k 的那张台子，编成 1000*(格子+1)+9；没有就是 -1
   const cooking = (s, k) => { const i = s.b.findIndex(x => x && x.k === 'w' && x.mk && x.mk.k === k); return i < 0 ? -1 : 1000 * (i + 1) + 9; }, isCooking = at => at >= 1000 && at % 1000 === 9;
@@ -301,7 +302,7 @@
     const now = s.orders.filter(o => o.hi), room = now.length > (s.lv < 40 ? 0 : s.lv < 90 ? 1 : 2) ? 0 : now.length ? 3000 - now.reduce((a, o) => a + units(o.need[0]), 0) : Infinity;
     let list = can.filter(k => !big(k) || units(k) <= room); if (list.length < 3) list = can;
     // 每种台子都要有活干：新台子到手，下一位就来要它做的货，之后十几位里多来几位；哪张台子太久没人要，也排一位
-    const ask = s.ask = s.ask || {}, mill = [...new Set(can.map(benchFor))], LATE = Math.max(7, mill.length + 3), idleT = mill.filter(t => (ask[t] == null ? 99 : ask[t]) >= (s.nb && s.nb.t === t ? 2 : LATE) && !asked.some(k => benchFor(k) === t)).sort((a, b) => (ask[b] == null ? 99 : ask[b]) - (ask[a] == null ? 99 : ask[a]));
+    const ask = s.ask = s.ask || {}, mill = [...new Set(can.map(benchFor))], LATE = Math.max(7, mill.length + (s.cur > 2 ? 9 : 3)), idleT = mill.filter(t => (ask[t] == null ? 99 : ask[t]) >= (s.nb && s.nb.t === t ? 2 : LATE) && !asked.some(k => benchFor(k) === t)).sort((a, b) => (ask[b] == null ? 99 : ask[b]) - (ask[a] == null ? 99 : ask[a]));
     const wanted = idleT.map(t => list.filter(k => benchFor(k) === t)).find(L => L.length), fresh = s.nb && s.nb.n > 0 && !asked.some(k => benchFor(k) === s.nb.t) ? s.nb.t : '';
     if (wanted) list = wanted; else if (s.dry >= DRY) { const b = list.filter(big); if (b.length) list = b; }
     const busyM = asked.flatMap(k => leaves(s, k)), things = s.b.filter(x => x && x.k === 'i').map(code);
@@ -309,12 +310,14 @@
     const idle = s.b.filter(x => isRaw(x) && x.l > 2).map(code).filter(x => !busyM.includes(x)), twin = idle.filter((x, i) => (idle.indexOf(x) !== i || +x.slice(1) === maxL(x[0])) && +x.slice(1) > 5);
     const glut = twin.length && !s.orders.some(o => units(o.need[0]) > 400) && Math.random() < 0.6 ? can.filter(k => units(k) <= Math.max(top * 1.5, 1300) && leaves(s, k).some(x => twin.includes(x))) : []; // 高级材料攒了两份，或者已经到顶级合不动了：赶紧找人来要
     const job = s.day && s.day.t.find(t => t.id === 'good' && t.n < t.goal), far = asked.some(k => !mine(k)); // 老楼的货和套装，平常最多一位要
+    const old = s.cur > 2 ? 0.12 : 0.4, own = s.cur > 2 && s.task < ST ? 2 : 1; // 楼多了老货种类也多，压低一点，不然新货没人要；刚开张时更多人来要新货
+    const rec = s.rec = s.rec || []; // 最近 5 位要过的，先别又来一样的
     const n = {}, tier = k => Math.round(gradeOf(k)); for (const k of list) n[tier(k)] = (n[tier(k)] || 0) + 1;
     const weight = k => curve(s, gradeOf(k)) / Math.pow(n[tier(k)], 0.6) // 同一档货多，不让它们占便宜
-      * (mine(k) ? 1 : isSet(s, k) ? far ? 0.4 : 1.4 : far ? 0.1 : 0.4) // 这栋楼的货为主
+      * (mine(k) ? own : isSet(s, k) ? far ? 0.4 : 1.4 : far ? old / 4 : old) // 这栋楼的货为主
       * (leaves(s, k).some(x => idle.includes(x)) ? 2.2 : 1) * (spare.includes(k) ? 4 : 1) // 用得上闲置材料的优先
-      * (job && job.c === k[0] && !big(k) ? 3 : 1) * (s.seen[k] ? 1 : 2.4) * (fresh && benchFor(k) === fresh ? 4 : 1); // 今天的小任务要做的、还没做过的，多来一点
-    const need = glut.length && !wanted ? pick(glut) : roll(list, weight), hi = big(need);
+      * (job && job.c === k[0] && !big(k) ? 3 : 1) * (rec.includes(k) ? 0.2 : 1) * (s.seen[k] ? 1 : 2.4) * (fresh && benchFor(k) === fresh ? 4 : 1); // 今天的小任务要做的、还没做过的，多来一点
+    const need = glut.length && !wanted ? pick(glut) : roll(list, weight), hi = big(need); rec.push(need); if (rec.length > 5) rec.shift();
     for (const t of mill) ask[t] = t === benchFor(need) ? 0 : Math.min(99, (ask[t] == null ? 99 : ask[t]) + 1); if (s.nb && --s.nb.n <= 0) delete s.nb; s.dry = hi ? 0 : (s.dry || 0) + 1;
     const vip = !hi && s.lv > 2 && Math.random() < 0.12, base = goodValue(need) * (isSet(s, need) ? 1.3 : D.CHAINS[need[0]].wrap ? 1.12 : 1); // 礼盒、套装多几道工，多卖一点
     return { g: guest.id, need: [need], coin: Math.round((base + 4) * M.mult * (vip ? 1.6 : hi ? HIPAY : 1) * (0.95 + Math.random() * 0.15)), xp: Math.max(4, Math.round((base * 0.45 + 3) * xpMul(s))), hi, vip };
@@ -388,7 +391,7 @@
   function daily(s, now) {
     const d = dayOf(now); if (s.tut < 4 || s.day && s.day.d === d) return null;
     const old = s.day ? s.day.t.map((_, i) => claim(s, i)).filter(Boolean) : []; // 做完了忘记领的，换新之前自动发掉
-    const goods = [...new Set(Object.keys(D.RECIPES).filter(k => canMake(s, k) && !D.CHAINS[k[0]].wrap && k[0] !== 'e' && units(k) <= capOf(s)).map(k => k[0]))], used = s.day ? s.day.t.map(x => x.id + (x.c || '')) : [];
+    const goods = [...new Set(Object.keys(D.RECIPES).filter(k => canMake(s, k) && !D.CHAINS[k[0]].wrap && !D.CHAINS[k[0]].set && units(k) <= capOf(s)).map(k => k[0]))], used = s.day ? s.day.t.map(x => x.id + (x.c || '')) : [];
     const one = ids => { const L = ids.filter(x => x === 'good' ? goods.length : x !== 'tea' || teaHad(s, now) < 3); return pick(L.filter(x => !used.includes(x)).length ? L.filter(x => !used.includes(x)) : L); }; // 尽量别和昨天一样
     s.day = { d, all: 0, t: [['order', 'make'], ['merge', 'tap'], ['lvl', 'good', 'good', 'tea']].map(one).map(id => Object.assign({ id, n: 0, goal: JOB[id](), got: 0 }, id === 'good' ? { c: pick(goods) } : id === 'lvl' ? { c: String(tierOf(s)) } : null)) };
     return { old };

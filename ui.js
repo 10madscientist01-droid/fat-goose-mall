@@ -389,13 +389,17 @@
   }
   function drink() { teaLog(); if (C.freeTea(S, now())) { teaLog(); fly(A.item('w2'), $('#tea'), $('#en'), 1, 36); sfx.sip(); const n = C.TEA.length - C.teaHad(S, now()); toast(n ? `体力 +40，今天还有 ${n} 杯` : '体力 +40，今天的喝完了'); top(); save(); } else { sfx.no(); toast(C.teaHad(S, now()) < C.TEA.length ? '下一杯还在做，越往后做得越久' : '今天 5 杯都喝完了，明天再来'); } }
   $('#tea').onclick = drink;
+  // 不剧透（用户要求）：见过的、顾客正在要的才露出来；没做过的成品，要等它的材料全都见过才露面
+  const known = k => !!S.seen[k] || S.orders.some(o => o.need[0] === k || C.leaves(S, o.need[0]).includes(k));
+  const bare = k => known(k) || !!C.recipe(k) && C.recipe(k).every(bare);
+  const face = k => bare(k) ? `<img alt="${meta(k).name}" src="${A.item(k)}">` : '<u class="qm" aria-label="还没见过">?</u>';
   // 一件成品的配方：要什么、有没有、在哪儿出
   function rows(k) {
     const at = C.mats(S, k);
     return C.recipe(k).map((x, q) => {
       const m = meta(x), on = at[q] >= 1000, it = on || S.b[at[q]];
       const B = C.recipe(x) && D.BENCH[C.benchFor(x)], note = C.isCooking(at[q]) ? '正在做' : on ? '已经放在台子上了' : it ? '有了' : B ? `先用${B.name}做，点这里看配方` : S.gl[x[0]] ? `${m.ch.gen}出${m.ch.name}，正好 ${m.l} 级` : m.ch.gen + '还没解锁';
-      return `<div class="rw${it ? ' on' : ''}" data-k="${x}"><img alt="" src="${A.item(x)}"><span><b>${m.name}</b>${note}</span>${it ? A.icon('check') : `<em>${B ? '成品' : m.l + '级'}</em>`}</div>`;
+      return `<div class="rw${it ? ' on' : ''}"${bare(x) ? ` data-k="${x}"` : ''}>${face(x)}<span><b>${bare(x) ? m.name : `没见过的${m.ch.name}`}</b>${note}</span>${it ? A.icon('check') : `<em>${B ? '成品' : m.l + '级'}</em>`}</div>`;
     }).join('');
   }
   const ready = k => C.canMake(S, k) && C.mats(S, k).every(i => i >= 0 && !C.isCooking(i));
@@ -405,34 +409,34 @@
   }
   // 弹窗里点一样东西，就接着看它的路线
   const links = e => e.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { sfx.tap(); close(); howto(x.dataset.k); });
-  const usesOf = k => Object.keys(D.RECIPES).filter(x => C.recipe(x).includes(k) && C.canMake(S, x));
+  const usesOf = k => Object.keys(D.RECIPES).filter(x => C.recipe(x).includes(k) && C.canMake(S, x) && bare(x));
   const waiting = () => S.orders.map(o => o.need[0]).filter(k => C.have(S, [k])[0] < 0).flatMap(k => [k, ...C.leaves(S, k).filter(x => C.recipe(x) && C.have(S, [x])[0] < 0)]);
   function usedIn(k, title) {
     const want = waiting(), L = usesOf(k).sort((a, b) => want.includes(b) - want.includes(a) || C.units(a) - C.units(b)), more = L.length - 6; if (!L.length) return '';
-    return `<div class="chain"><h3>${title}</h3></div><div class="bl" style="margin-top:5px">${L.slice(0, 6).map(x => `<button data-k="${x}"><img alt="" src="${A.item(x)}"><span><b>${meta(x).name}</b>${want.includes(x) ? '<em>顾客在等</em>' : ''}</span>${C.recipe(x).map(y => `<i class="${y === k ? 'on' : ''}"><img alt="${meta(y).name}" src="${A.item(y)}"></i>`).join('')}</button>`).join('')}</div>${more > 0 ? `<p class="note">还有 ${more} 款也用得上，点制作台能看到</p>` : ''}`;
+    return `<div class="chain"><h3>${title}</h3></div><div class="bl" style="margin-top:5px">${L.slice(0, 6).map(x => `<button data-k="${x}"><img alt="" src="${A.item(x)}"><span><b>${meta(x).name}</b>${want.includes(x) ? '<em>顾客在等</em>' : ''}</span>${C.recipe(x).map(y => `<i class="${y === k ? 'on' : ''}">${face(y)}</i>`).join('')}</button>`).join('')}</div>${more > 0 ? `<p class="note">还有 ${more} 款也用得上，点制作台能看到</p>` : ''}`;
   }
   // 材料箱详情：每一级各出什么、升级后怎么变
   function boxCard(c0) {
     const ch = D.CHAINS[c0], l = S.gl[c0], cost = C.genCost(S, c0), lock = C.genLock(S, c0), a = D.DROPS[l - 1], b = cost ? D.DROPS[l] : a, pc = x => Math.round((x || 0) * 100) + '%';
-    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item('g' + c0)}"><h2>${ch.gen}</h2><p>${l} 级，每次用 1 点体力，出一个${ch.name}</p><div class="rc">${ch.items.map((m, i) => a[i] || b[i] ? `<div class="rw"><img alt="" src="${A.item(c0 + (i + 1))}"><span><b>${m[0]}</b>${i + 1} 级</span><em>${pc(a[i])}${cost ? ` → ${pc(b[i])}` : ''}</em></div>` : '').join('')}</div>${cost ? `<p class="note">箭头后面是升到 ${l + 1} 级以后的机会。顾客正缺的低级材料会更容易出</p>${lock ? `<button class="btn no" id="bu">店长 ${lock} 级可升级</button>` : `<button class="btn ${S.coin >= cost ? 'g' : 'no'}" id="bu">升级 ${A.icon('coin')}${cost}</button>`}` : '<p class="note">已经满级了</p><button class="btn" data-x>知道了</button>'}`, on: k => {
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item('g' + c0)}"><h2>${ch.gen}</h2><p>${l} 级，每次用 1 点体力，出一个${ch.name}</p><div class="rc">${ch.items.map((m, i) => a[i] || b[i] ? `<div class="rw">${face(c0 + (i + 1))}<span><b>${bare(c0 + (i + 1)) ? m[0] : '还没见过'}</b>${i + 1} 级</span><em>${pc(a[i])}${cost ? ` → ${pc(b[i])}` : ''}</em></div>` : '').join('')}</div>${cost ? `<p class="note">箭头后面是升到 ${l + 1} 级以后的机会。顾客正缺的低级材料会更容易出</p>${lock ? `<button class="btn no" id="bu">店长 ${lock} 级可升级</button>` : `<button class="btn ${S.coin >= cost ? 'g' : 'no'}" id="bu">升级 ${A.icon('coin')}${cost}</button>`}` : '<p class="note">已经满级了</p><button class="btn" data-x>知道了</button>'}`, on: k => {
       const u = k.querySelector('#bu'); if (u) u.onclick = () => { if (!C.upgrade(S, c0)) { sfx.no(); return toast(lock ? `店长到 ${lock} 级，${ch.gen}才能升到 ${l + 1} 级` : `还差 ${cost - S.coin} 金币`); } close(); sfx.win(); refresh(); toast(`${ch.gen}升到 ${l + 1} 级，出的材料更好了`); };
     } });
   }
   // 一张制作台：等级、怎么升级、现在能做的成品
   function bench(t, at0 = S.b.findIndex(x => x && x.k === 'w' && x.t === t)) {
     const B = D.BENCH[t], wi = at0, lv = wi >= 0 ? S.b[wi].l : C.benchLv(S, t), z = wi >= 0 ? partFor(S.b[wi]) : -1, pk = C.perk(lv), nx = C.perk(lv + 1), left = D.PART_EVERY - S.n.order % D.PART_EVERY;
-    const lvl = `<p>${lv} 级　${lv > 1 ? `做得快 ${pk.fast}%，多卖 ${pk.sell}%，${pk.save}% 机会省料` : '做' + B.makes}</p>` + (lv < C.BMAX ? `<div class="rc"><div class="rw${z >= 0 ? ' on' : ''}"><img alt="" src="${A.item('z' + lv)}"><span><b>${meta('z' + lv).name}${z >= 0 ? '' : '：还没有'}</b>升到 ${lv + 1} 级：快 ${nx.fast}%，多卖 ${nx.sell}%，省料 ${nx.save}%</span>${z >= 0 ? '<button class="btn g" id="bz">升级</button>' : `<em>${lv}级</em>`}</div></div>${z >= 0 ? '' : `<p class="note">店长升级会送零件。再接待 ${left} 位顾客也送一个，两个一样的能合成</p>`}` : '');
+    const lvl = `<p>${lv} 级　${lv > 1 ? `做得快 ${pk.fast}%，多卖 ${pk.sell}%，${pk.save}% 机会省料` : '做' + makes(B)}</p>` + (lv < C.BMAX ? `<div class="rc"><div class="rw${z >= 0 ? ' on' : ''}"><img alt="" src="${A.item('z' + lv)}"><span><b>${meta('z' + lv).name}${z >= 0 ? '' : '：还没有'}</b>升到 ${lv + 1} 级：快 ${nx.fast}%，多卖 ${nx.sell}%，省料 ${nx.save}%</span>${z >= 0 ? '<button class="btn g" id="bz">升级</button>' : `<em>${lv}级</em>`}</div></div>${z >= 0 ? '' : `<p class="note">店长升级会送零件。再接待 ${left} 位顾客也送一个，两个一样的能合成</p>`}` : '');
     const want = waiting(), all = Object.keys(D.RECIPES).filter(k => C.benchFor(k) === t);
-    const can = all.filter(k => C.canMake(S, k)).sort((a, b) => want.includes(b) - want.includes(a) || ready(b) - ready(a) || C.units(a) - C.units(b)), lock = all.length - can.length;
-    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(deskArt(t, lv))}"><h2>${B.name}</h2>${lvl}<div class="bl">${can.map(k => { const at = C.mats(S, k); return `<button data-k="${k}" class="${ready(k) ? 'rd' : ''}"><img alt="" src="${A.item(k)}"><span><b>${meta(k).name}</b>${want.includes(k) ? '<em>顾客在等</em>' : ''}</span>${C.recipe(k).map((x, q) => `<i class="${at[q] >= 0 ? 'on' : ''}"><img alt="${meta(x).name}" src="${A.item(x)}"></i>`).join('')}</button>`; }).join('')}</div>${lock ? `<p class="note">还有 ${lock} 款，继续装修就能解锁</p>` : ''}${S.tut < 4 || wi < 0 ? '' : S.b[wi].ex ? `<button class="btn w" id="bx">退掉这张 ${A.icon('dia')}+${S.b[wi].paid}</button>` : C.deskHas(S, t) < 2 ? `<button class="btn w" id="bm">再买一张 ${A.icon('dia')}${C.deskPrice(S, t)}</button>` : ''}`, on: b => { const bm = b.querySelector('#bm'), bx = b.querySelector('#bx'); if (bm) bm.onclick = () => { close(); shop('desk'); }; if (bx) bx.onclick = () => { const r = C.returnDesk(S, wi); if (!r || r.err) { sfx.no(); return toast(r ? r.err : '这张退不了'); } close(); sel = -1; sfx.coin(); refresh(); toast(`${B.name}退掉了，拿回 ${r.gem} 颗钻石`); }; b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { close(); recipeCard(x.dataset.k); }); const u = b.querySelector('#bz'); if (u) u.onclick = () => { close(); fitPart(z, wi); }; } });
+    const open0 = all.filter(k => C.canMake(S, k)), can = open0.filter(bare).sort((a, b) => want.includes(b) - want.includes(a) || ready(b) - ready(a) || C.units(a) - C.units(b)), hid = open0.length - can.length, lock = all.length - open0.length;
+    open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(deskArt(t, lv))}"><h2>${B.name}</h2>${lvl}<div class="bl">${can.map(k => { const at = C.mats(S, k); return `<button data-k="${k}" class="${ready(k) ? 'rd' : ''}"><img alt="" src="${A.item(k)}"><span><b>${meta(k).name}</b>${want.includes(k) ? '<em>顾客在等</em>' : ''}</span>${C.recipe(k).map((x, q) => `<i class="${at[q] >= 0 ? 'on' : ''}">${face(x)}</i>`).join('')}</button>`; }).join('')}</div>${hid + lock ? `<p class="note">${hid ? `还有 ${hid} 款，合出更高级的材料就会露面` : ''}${hid && lock ? '\n' : ''}${lock ? `${hid ? '另外' : '还有'} ${lock} 款，继续装修就能解锁` : ''}</p>` : ''}${S.tut < 4 || wi < 0 ? '' : S.b[wi].ex ? `<button class="btn w" id="bx">退掉这张 ${A.icon('dia')}+${S.b[wi].paid}</button>` : C.deskHas(S, t) < 2 ? `<button class="btn w" id="bm">再买一张 ${A.icon('dia')}${C.deskPrice(S, t)}</button>` : ''}`, on: b => { const bm = b.querySelector('#bm'), bx = b.querySelector('#bx'); if (bm) bm.onclick = () => { close(); shop('desk'); }; if (bx) bx.onclick = () => { const r = C.returnDesk(S, wi); if (!r || r.err) { sfx.no(); return toast(r ? r.err : '这张退不了'); } close(); sel = -1; sfx.coin(); refresh(); toast(`${B.name}退掉了，拿回 ${r.gem} 颗钻石`); }; b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { close(); recipeCard(x.dataset.k); }); const u = b.querySelector('#bz'); if (u) u.onclick = () => { close(); fitPart(z, wi); }; } });
   }
   function howto(k) {
     if (C.recipe(k)) return recipeCard(k);
     // 材料和零件：整条线从 1 级排到顶，标出现在在哪、下一步合成什么、这一级能做什么
     const m = meta(k), c = k[0], n = C.maxL(c), part = c === 'z', nxt = m.l < n ? meta(c + (m.l + 1)) : null, has = S.b.filter(x => x && x.k === 'i' && C.code(x) === k).length, use = part ? '' : usedIn(k, '这一级能做');
-    const line = m.ch.items.slice(0, n).map((_, i) => `<button class="cell${i + 1 === m.l ? ' here' : i + 1 > m.l ? ' far' : ''}" data-k="${c + (i + 1)}" aria-label="${m.ch.items[i][0]}"><img alt="" src="${A.item(c + (i + 1))}"><i class="lv">${i + 1}</i></button>`).join('');
-    let up = ''; if (!use && !part) for (let l = m.l + 1; l <= n && !up; l++) { const g = usesOf(c + l)[0]; if (g) up = `这一级先接着合，合到 ${l} 级「${meta(c + l).name}」能做${meta(g).name}`; }
-    const how = nxt ? `两个「${m.name}」合成「${nxt.name}」${has > 1 ? '，现在就能合' : has ? `，还差 1 个` : ''}` : '已经是顶级，不能再合了';
+    const line = m.ch.items.slice(0, n).map((_, i) => !bare(c + (i + 1)) ? `<span class="cell far" aria-label="${i + 1} 级，还没见过">?<i class="lv">${i + 1}</i></span>` : `<button class="cell${i + 1 === m.l ? ' here' : i + 1 > m.l ? ' far' : ''}" data-k="${c + (i + 1)}" aria-label="${m.ch.items[i][0]}"><img alt="" src="${A.item(c + (i + 1))}"><i class="lv">${i + 1}</i></button>`).join('');
+    let up = ''; if (!use && !part) for (let l = m.l + 1; l <= n && !up; l++) { const g = usesOf(c + l)[0]; if (g) up = `这一级先接着合，合到 ${l} 级${bare(c + l) ? `「${meta(c + l).name}」` : ''}能做${meta(g).name}`; } if (!use && !part && !up && nxt) up = '这一级先接着合，后面能做新东西';
+    const how = nxt ? `两个「${m.name}」合成${bare(c + (m.l + 1)) ? `「${nxt.name}」` : `一个 ${m.l + 1} 级的，合出来看看是什么`}${has > 1 ? '，现在就能合' : has ? `，还差 1 个` : ''}` : '已经是顶级，不能再合了';
     open({ soft: 1, html: `${X}<img class="hero s" alt="" src="${A.item(k)}"><h2>${m.name}</h2><p>${m.ch.name}　${m.l} 级</p><div class="chain"><h3>合成路线</h3><div class="arr">${line}</div></div><p class="note">${how}\n${part ? `拖到 ${m.l} 级的制作台上，台子就升到 ${m.l + 1} 级\n用不上可以卖掉，换 ${C.sellPrice(S, { c, l: m.l })} 颗钻石` : up || `材料从${m.ch.gen}里出`}</p>${use}<button class="btn" data-x>知道了</button>`, on: links });
   }
   $('#store').onclick = () => {
@@ -445,10 +449,11 @@
     };
     open({ soft: 1, html: '', on: draw });
   };
+  const makes = B => B.more && S.cur > 2 ? B.more : B.makes; // 第 4 栋开了才提香水彩妆
   function album() {
-    const CH = [...new Set(D.MALLS.flatMap(m => m.chains.concat(m.goods)).concat('z'))].filter(x => !D.CHAINS[x].wrap), ids = x => D.CHAINS[x].items.map((_, i) => i + 1).filter(l => !(D.CHAINS[x].hide || []).includes(l)).map(l => x + l), all = CH.reduce((a, x) => a + ids(x).length, 0), got = CH.flatMap(ids).filter(k => S.seen[k]).length;
+    const CH = [...new Set(D.MALLS.slice(0, S.cur + 1).flatMap(m => m.chains.concat(m.goods)).concat('z'))].filter(x => !D.CHAINS[x].wrap), ids = x => D.CHAINS[x].items.map((_, i) => i + 1).filter(l => !(D.CHAINS[x].hide || []).includes(l)).map(l => x + l), all = CH.reduce((a, x) => a + ids(x).length, 0), got = CH.flatMap(ids).filter(k => S.seen[k]).length;
     const draw = k => {
-      k.innerHTML = `${X}<h2>好物图鉴</h2><p>已收集 ${got} / ${all}</p>` + CH.map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div${ids(x).length === 6 ? ' class="six"' : ''}>${ids(x).map(id => { const s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
+      k.innerHTML = `${X}<h2>好物图鉴</h2><p>已收集 ${got} / ${all}${S.cur < D.MALLS.length - 1 ? '\n开了新楼，图鉴还会变厚' : ''}</p>` + CH.map(x => `<div class="chain"><h3>${D.CHAINS[x].name}</h3><div${ids(x).length === 6 ? ' class="six"' : ''}>${ids(x).map(id => { const s = S.seen[id]; return `<button class="cell${s === 1 ? ' new' : ''}" data-k="${id}">${s ? `<img alt="${meta(id).name}" src="${A.item(id)}">` : '?'}</button>`; }).join('')}</div></div>`).join('') + '<p class="note" id="ad">点一个看看介绍</p>';
       k.querySelector('[data-x]').onclick = close;
       k.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
         const id = b.dataset.k, s = S.seen[id];
@@ -483,7 +488,7 @@
   function shop(tab) {
     const draw = k => {
       const list = tab === 'pay' ? `<div class="pays">${D.PAY.map((p, i) => `<button data-p="${i}">${p.tag ? `<u>${p.tag}</u>` : ''}<img alt="" src="${A.item('dia')}"><b>${p.gem}</b><span>${p.name}</span><em>¥${p.yuan}</em></button>`).join('')}</div>`
-        : tab === 'desk' ? `<p class="note">买来的和你那张同级。可以两张一起开工，也可以把两张空台子拖到一起，升一级</p><div class="its">${Object.keys(D.BENCH).filter(t => C.benchLv(S, t)).map(t => { const l = C.benchLv(S, t), n = C.deskHas(S, t) > 1, p = C.deskPrice(S, t); return `<div><img alt="" src="${A.item(deskArt(t, l))}"><span><b>${D.BENCH[t].name}</b>${l} 级，做${D.BENCH[t].makes}</span><button class="btn ${!n && S.gem >= p ? 'g' : 'no'}" data-d="${t}">${n ? '有两张了' : A.icon('dia') + p}</button></div>`; }).join('')}</div>`
+        : tab === 'desk' ? `<p class="note">买来的和你那张同级。可以两张一起开工，也可以把两张空台子拖到一起，升一级</p><div class="its">${Object.keys(D.BENCH).filter(t => C.benchLv(S, t)).map(t => { const l = C.benchLv(S, t), n = C.deskHas(S, t) > 1, p = C.deskPrice(S, t); return `<div><img alt="" src="${A.item(deskArt(t, l))}"><span><b>${D.BENCH[t].name}</b>${l} 级，做${makes(D.BENCH[t])}</span><button class="btn ${!n && S.gem >= p ? 'g' : 'no'}" data-d="${t}">${n ? '有两张了' : A.icon('dia') + p}</button></div>`; }).join('')}</div>`
         : tab === 'item' ? `<div class="its">${D.SHOP.map(p => `<div><img alt="" src="${A.item(p.icon)}"><span><b>${p.name}</b>${p.desc}${p.id === 'fast' ? `，现有 ${S.tix} 张` : ''}</span><button class="btn ${S.gem >= p.gem ? 'g' : 'no'}" data-i="${p.id}">${A.icon('dia')}${p.gem}</button></div>`).join('')}</div>`
           : `<div class="sks">${D.SKINS.map(p => { const own = S.skins[p.id], on = S.skin === p.id; return `<button data-s="${p.id}" class="${on ? 'on' : own ? 'own' : ''}"><img alt="" src="${A.skinUri(p.id, on ? 'happy' : '')}"><b>${p.name}</b><em>${on ? '使用中' : own ? '换上' : A.icon('dia') + p.gem}</em></button>`; }).join('')}</div>`;
       k.innerHTML = `${X}<h2>钻石小铺</h2><p class="gm">${A.icon('dia')}<b>${S.gem}</b></p><div class="tabs">${[['pay', '充值'], ['item', '兑换'], ['desk', '制作台'], ['skin', '角色']].map(([id, t]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${t}</button>`).join('')}</div>${list}${tab === 'pay' && S.saved ? `<p class="note">${'已经帮你省下 ¥' + S.saved}</p>` : ''}`;
