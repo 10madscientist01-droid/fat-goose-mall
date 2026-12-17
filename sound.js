@@ -1,17 +1,20 @@
 // 声音：全部现场合成，不用音频文件。GS.merge(级别) 合成、GS.sell(是否大单) 交货……；GS.mute 静音，GS.wake() 在手指碰屏幕时调用
 (function (g) {
-  const GS = { mute: false }; let ac, out, echo;
+  const GS = { mute: false }; let ac, out, echo, vol, lv = 70;
+  // 音量 0~100：70 是原来的大小，100 大约响一倍。iPhone 上网页改不了手机音量，只能改自己的
+  GS.volume = v => { lv = Math.max(0, Math.min(100, v)); if (vol) vol.gain.setTargetAtTime(Math.pow(lv / 70, 1.35), ac.currentTime, .015); };
   // iPhone 只认「抬手」那一下才准出声，所以按下、抬起、点击都要叫一次 wake
   GS.use = c => {
     ac = c; const z = c.createDynamicsCompressor(); z.threshold.value = -14; z.ratio.value = 5; z.attack.value = .002; z.release.value = .12;
-    out = c.createGain(); out.gain.value = .95; out.connect(z).connect(c.destination);
+    out = c.createGain(); out.gain.value = .95; vol = c.createGain(); vol.gain.value = Math.pow(lv / 70, 1.35);
+    const top = c.createDynamicsCompressor(); top.threshold.value = -3; top.knee.value = 0; top.ratio.value = 20; top.attack.value = .001; top.release.value = .08; out.connect(z).connect(vol).connect(top).connect(c.destination); // 最后一道防止开大了破音
     echo = c.createGain(); echo.gain.value = .22; const d = c.createDelay(.5), f = c.createBiquadFilter(), k = c.createGain(); d.delayTime.value = .11; f.type = 'lowpass'; f.frequency.value = 3200; k.gain.value = .32; // 一点点回声，听起来像在屋子里
     echo.connect(d).connect(f).connect(out); f.connect(k).connect(d);
   };
   GS.wake = () => {
     try { if (!ac) { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; GS.use(new (g.AudioContext || g.webkitAudioContext)()); } if (ac.state !== 'running' && ac.state !== 'closed') { const p = ac.resume(); p && p.catch && p.catch(() => { }); } } catch (e) { }
   };
-  const now = () => ac.currentTime, ok = () => ac && out && !GS.mute;
+  const now = () => ac.currentTime, ok = () => ac && out && !GS.mute && lv > 0;
   // 一个音：f 频率，to 滑到哪，v 音量，t 多长
   const osc = (f, { at = 0, t = .15, v = .2, type = 'sine', to, wet = 0 } = {}) => {
     const s = now() + at, o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + t * .7);

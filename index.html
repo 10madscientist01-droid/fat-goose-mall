@@ -20,7 +20,7 @@
 *{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:var(--h,100%);overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
 html.tall{position:static}html.tall body{position:absolute;bottom:auto} /* iPhone 从桌面打开时少算一截高度，见 ui.js 的 tall */
-body{background:#c52f53;color:var(--k);font:15px/1.45 "ZCOOL KuaiLe","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+body{--low:var(--bg);background:var(--pink) linear-gradient(var(--pink) 300px,var(--low) 300px) 0 0/100% 3000px no-repeat;color:var(--k);font:15px/1.45 "ZCOOL KuaiLe","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 img{display:block;pointer-events:none;-webkit-user-drag:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2aa79b;outline-offset:2px}
@@ -50,7 +50,9 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 #orders{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0 9px 8px;margin-top:-4px}
 .od{position:relative;height:118px;text-align:center}
 .od .g{position:absolute;left:50%;top:0;width:76px;height:86px;margin-left:-38px}
-.od .g img{width:100%;height:100%;transform-origin:50% 90%;animation:breathe 3s ease-in-out infinite}
+.od .g{transform-origin:50% 90%}.od .gw{position:absolute;inset:0;transform-origin:50% 90%;animation:breathe 3s var(--bd,0s) ease-in-out infinite}.od .gw img{width:100%;height:100%}
+.od .gw .fc{position:absolute;left:44%;top:34.667%;width:36%;height:36%;visibility:hidden}.od .gw .fc.on{visibility:visible} /* 表情：只盖脸那一小块 */
+.emo{position:absolute;left:4%;top:4%;width:24px;height:24px;animation:emo 1.3s ease-out both;pointer-events:none;z-index:3}
 .od .desk{position:absolute;inset:auto 0 0;height:52px;background:#fffaf4;border:2.5px solid var(--k);border-radius:13px;box-shadow:0 3px 0 var(--sh);display:flex;align-items:center;justify-content:center;gap:2px}
 .od.vip .desk{background:#fff0b8}
 .od .nd{position:relative;width:44px;height:44px}.od .nd img{width:100%;height:100%}
@@ -161,10 +163,15 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 .me{display:flex;align-items:center;gap:10px;text-align:left;font-size:14px;line-height:1.4;color:#8a5562;white-space:pre-line;margin-top:4px}.me img{width:74px;height:82px;flex:none}.me b{display:block;font-weight:400;font-size:21px;color:var(--k)}
 #card .top{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:2.5px solid var(--k);border-radius:16px;padding:6px 12px 6px 8px;margin-top:8px;background:linear-gradient(100deg,#e4d0ff,#ffd0e2);box-shadow:0 3px 0 #a98ad3;font-size:13px;color:#6f4a7a}.top img{width:46px;height:46px}.top span{flex:1}.top b{display:block;font-weight:400;font-size:19px;color:var(--k)}.top i{font-style:normal;font-size:19px;color:#6f44ad}
 .sl{display:grid;gap:5px;margin-top:10px}.sl button{display:flex;align-items:center;gap:9px;min-height:50px;border-radius:13px;background:#ffe9dd;padding:3px 12px 3px 8px;text-align:left;font-size:12.5px;line-height:1.25;color:#8a5562}.sl img,.sl .ic{width:36px;height:36px;flex:none}.sl span{flex:1}.sl b{display:block;font-weight:400;font-size:16.5px;color:var(--k)}.sl em{font-style:normal;font-size:22px;color:#a0606e}
+.vl{border-radius:13px;background:#ffe9dd;padding-bottom:4px}.vl i{font-style:normal;color:#c2476a;font-size:14px;margin-left:4px}.vl #ms{width:100%}
+#card #vo{-webkit-appearance:none;appearance:none;display:block;width:calc(100% - 28px);height:36px;margin:-4px 14px 0;padding:0;border:0;border-radius:0;background:none;touch-action:none;cursor:pointer}
+#vo::-webkit-slider-runnable-track{height:12px;border-radius:6px;border:2px solid var(--k);background:linear-gradient(90deg,#37c98b var(--v,70%),#fffaf4 var(--v,70%))}
+#vo::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#ffd45e;border:2.5px solid var(--k);box-shadow:0 2px 0 var(--sh)}
 .sl u{display:block;width:46px;height:26px;border-radius:13px;background:#cdb9b4;position:relative;transition:background .2s}.sl u::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:translate .2s}.sl u.on{background:#37c98b}.sl u.on::after{translate:20px 0}
 #card .gm{display:flex;justify-content:center;align-items:center;gap:4px}.gm .ic{width:28px;height:28px}.gm b{font-weight:400;font-size:22px;color:#6f44ad}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0 12px}.tabs button{min-height:44px;border-radius:13px;background:#ffe9dd;padding:0 2px;font-size:16px;color:#8a5562}.tabs .on{background:var(--k);color:#ffe28a}
 .pays{display:grid;grid-template-columns:1fr 1fr;gap:12px 9px}.pays button{position:relative;border:2.5px solid var(--k);border-radius:16px;background:#f4eaff;padding:8px 6px 0;display:flex;flex-direction:column;align-items:center;overflow:visible}.pays img{width:56px;height:56px}.pays b{font-weight:400;font-size:21px;color:#6f44ad;line-height:1.1}.pays span{font-size:13px;color:#8a5562}.pays em{font-style:normal;align-self:stretch;margin:6px -6px 0;background:var(--gold);border-top:2.5px solid var(--k);border-radius:0 0 13px 13px;line-height:36px;font-size:18px}.pays u{position:absolute;right:-5px;top:-9px;text-decoration:none;background:#e8476a;color:#fff;font-size:12px;border-radius:9px;padding:2px 8px;border:2px solid var(--k)}
+#info .btn span .ic{display:inline-block;width:17px;height:17px;vertical-align:-3px}.bill .dm{display:inline-flex;align-items:center;gap:2px}.bill .ic{width:20px;height:20px}
 #info .btn.sp{padding:0 8px}.btn.sp span{white-space:nowrap}.btn.sp span{display:block}.btn.sp img{display:inline-block;width:20px;height:20px;vertical-align:-5px;margin-right:2px}
 .note+.its{margin-top:8px}.its{display:grid;gap:6px;text-align:left}.its>div{display:flex;align-items:center;gap:8px;background:#ffe9dd;border-radius:13px;padding:6px 8px}.its img{width:46px;height:46px;flex:none}.its span{flex:1;font-size:13px;line-height:1.3;color:#8a5562}.its b{display:block;font-weight:400;font-size:17px;color:var(--k)}#card .its .btn{margin:0;min-width:78px;padding:0 8px}
 .sks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sks button{border-radius:14px;background:#ffe9dd;padding:6px 3px 7px;display:flex;flex-direction:column;align-items:center;border:2.5px solid transparent}.sks img{width:76px;height:84px}.sks b{font-weight:400;font-size:15px}.sks em{font-style:normal;display:flex;align-items:center;font-size:15px;color:#6f44ad;height:24px}.sks .ic{width:20px;height:20px}.sks .on{background:#c9f1dc;border-color:#1c8a5c}.sks .on em,.sks .own em{color:#1c8a5c}
@@ -179,6 +186,7 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 @keyframes squash{40%{transform:scale(1.12,.86)}}
 @keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes wig{25%{transform:rotate(-9deg) scale(1.08)}75%{transform:rotate(9deg) scale(1.08)}}
+@keyframes emo{0%{transform:translateY(12px) scale(.3);opacity:0}25%{transform:translateY(0) scale(1.1) rotate(-8deg);opacity:1}70%{opacity:1}100%{transform:translateY(-16px) scale(1) rotate(8deg);opacity:0}}
 @keyframes breathe{50%{transform:scale(1.025,.97)}}
 @keyframes glow{50%{box-shadow:0 0 0 4px #ffd84f,0 0 22px 10px #ffe99a}}
 @keyframes nudge{50%{transform:scale(1.035)}}
@@ -200,7 +208,8 @@ header{flex:none;display:flex;align-items:center;gap:7px;padding:calc(var(--top)
 @media(min-height:740px){.od{height:150px}.od .g{width:102px;height:114px;margin-left:-51px}.od .pay,.od .hi{top:66px}.od .desk,.od .go{height:58px}.od .nd{width:48px;height:48px}}
 @media(max-height:620px){.od{height:98px}.od .g{width:70px;height:79px;margin-left:0;left:2px;top:-5px}.od .desk,.od .go{height:50px}.mt i{width:22px;height:22px}.od .mt{width:46px}.od .nd{width:40px;height:40px}.od .pay{top:30px}.od .hi{top:30px}#foot{padding-top:7px;padding-bottom:calc(var(--bot) + 6px)}.big,#info{height:58px}.big .ic{width:32px;height:32px}}
 @media(max-width:350px){#info .ld button{width:29px;height:36px}#info .ld img{width:25px;height:25px}#info .mk2{font-size:14px}.desk.cr .nd{width:38px;height:38px}.mt i{width:21px;height:21px}.od .mt{width:44px}#info .btn{padding:0 5px;font-size:12px}#info{gap:4px;padding:4px 5px}#info .tx b{font-size:13.5px}#info .tx{font-size:12px}.pill small{display:none}.pill{font-size:14px;padding-right:5px}}
-@media(max-width:520px){body{background:var(--bg)}body.m{background:#fffaf4}}
+body.m{--low:#fffaf4} /* iPhone 会用 body 的底色给状态栏蒙一层，所以底色必须和顶栏同色；下半截用渐变换成界面底部的颜色 */
+@media(min-width:521px){body{background:#c52f53}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
